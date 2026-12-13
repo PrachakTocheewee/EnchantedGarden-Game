@@ -2,6 +2,7 @@
 // Independent candidate, not yet integrated into the V36 renderer.
 import {valley,terrainHeight,pondRadius} from './valley-600-layout.mjs';
 import {shoreMaterial} from './shore-material-blend.mjs';
+import {sanctuarySurfaceTint} from './sanctuary-surface-style.mjs';
 import {inDragonClearance} from './central-pond-geometry.mjs';
 const TAU=Math.PI*2;
 const random=seed=>{let s=seed>>>0;return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};};
@@ -54,7 +55,7 @@ export function buildBankInstances(T,parent,{assets,layout=valley,quality='High'
  const mat=new T.Matrix4(),pos=new T.Vector3(),scale=new T.Vector3(),quat=new T.Quaternion(),axis=new T.Vector3(0,1,0),color=new T.Color();
  for(const [asset,items] of groups){
  const mesh=new T.InstancedMesh(asset.geometry,asset.material,items.length);
- for(let i=0;i<items.length;i++){const s=items[i];pos.set(s.x,s.y,s.z);scale.setScalar(s.size);quat.setFromAxisAngle(axis,s.yaw);mat.compose(pos,quat,scale);mesh.setMatrixAt(i,mat);const t=s.tint*(1-.18*s.wetness);color.setRGB(t,t,t);mesh.setColorAt(i,color);}
+ for(let i=0;i<items.length;i++){const s=items[i];pos.set(s.x,s.y,s.z);scale.setScalar(s.size);quat.setFromAxisAngle(axis,s.yaw);mat.compose(pos,quat,scale);mesh.setMatrixAt(i,mat);color.setRGB(...sanctuarySurfaceTint(s.kind,s.wetness,s.tint));mesh.setColorAt(i,color);}
  mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();mesh.receiveShadow=true;mesh.castShadow=asset.castShadow===true&&quality==='High';parent.add(mesh);batches.push(mesh);
  }
  return {sites,batches,missing:[...missing],dispose(){for(const m of batches){parent.remove(m);m.dispose?.();}}};

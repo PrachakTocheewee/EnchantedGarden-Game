@@ -41,16 +41,34 @@ export function terrainHeight(x,z,l=valley){
  h+=smooth((Math.abs(x)/s-.34)/.16)*m*.17;
  const edge=Math.max(Math.abs(x),Math.abs(z))-l.playableHalf;
  if(edge>0){const t=smooth(edge/85),outer=m*(.36+.23*Math.sin(x*.023+z*.012)+.19*Math.cos(z*.031-x*.016));h=h*(1-t)+Math.max(3,outer)*t;}
- // Choose strongest channel influence so overlap order does not change the bed.
- let best=null;
- for(const r of l.routes)for(let i=1;i<r.points.length;i++){
-  const n=nearest(x,z,r.points[i-1],r.points[i]);const weight=1-smooth((n.distance-r.width*.5)/(r.width*.45));
-  if(weight>0&&(!best||weight>best.weight||(weight===best.weight&&n.height<best.height)))best={weight,height:n.height};
- }
- if(best)h=h*(1-best.weight)+(best.height-.65)*best.weight;
+ // Shore blending must precede channel carving, otherwise the shoreline
+ // can lift a downstream bed or bury the waterfall at a route overlap.
  const p=pondRadius(x,z,l);
- if(p<=1)return -pondDepth(x,z,l);
- if(p<1.13)h*=smooth((p-1)/.13);
+ if(p<=1)return l.pond.level-pondDepth(x,z,l);
+ if(p<1.13)h=l.pond.level+(h-l.pond.level)*smooth((p-1)/.13);
+ // Apply a cut-only upper envelope, never average water elevations from
+ // distinct routes. Any one channel can impose a lower bed at a junction.
+ const base=h;
+ for(const r of l.routes){
+  for(let i=1;i<r.points.length;i++){
+   const n=nearest(x,z,r.points[i-1],r.points[i]);
+   const half=r.width*.5,margin=1.25;
+   const w=1-smooth((n.distance-half-margin)/Math.max(7,r.width*.55));
+   if(w<=0)continue;
+   const clearance=r.id==='dragon-gate-falls'?1.15:.8;
+   const cap=n.height-clearance;
+   h=Math.min(h,base+(Math.min(base,cap)-base)*w);
+  }
+ }
+ // Gate's visible front is an open corridor, not a hill. Do not flatten the
+ // upstream crest or outer pillars; foundation geometry is a separate mesh.
+ const g=l.gate,dx=Math.abs(x-g.x),dz=z-g.z;
+ if(dz>=2 && dz<26 && dx<g.width*.5+3){
+  const side=1-smooth((dx-g.width*.5)/3);
+  const along=smooth((dz-2)/4)*(1-smooth((dz-19)/7));
+  const ceiling=Math.max(l.pond.level-0.8,g.y-(dz/26)*l.scale.fallsHeight-1.2);
+  h=Math.min(h,base+(Math.min(base,ceiling)-base)*side*along);
+ }
  return h;
 }
 export function worldChunk(x,z,chunkSize=50){

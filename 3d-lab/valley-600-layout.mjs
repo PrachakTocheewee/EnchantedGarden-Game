@@ -41,33 +41,41 @@ export function terrainHeight(x,z,l=valley){
  h+=smooth((Math.abs(x)/s-.34)/.16)*m*.17;
  const edge=Math.max(Math.abs(x),Math.abs(z))-l.playableHalf;
  if(edge>0){const t=smooth(edge/85),outer=m*(.36+.23*Math.sin(x*.023+z*.012)+.19*Math.cos(z*.031-x*.016));h=h*(1-t)+Math.max(3,outer)*t;}
- // Shore blending must precede channel carving, otherwise the shoreline
- // can lift a downstream bed or bury the waterfall at a route overlap.
- const p=pondRadius(x,z,l);
- if(p<=1)return l.pond.level-pondDepth(x,z,l);
- if(p<1.13)h=l.pond.level+(h-l.pond.level)*smooth((p-1)/.13);
- // Apply a cut-only upper envelope, never average water elevations from
- // distinct routes. Any one channel can impose a lower bed at a junction.
- const base=h;
+ // Resolve the pond shore before shaping channels. Only the outlet can
+ // cut through the pond bed. All other underwater terrain retains pond depth.
+ const p=pondRadius(x,z,l),inside=p<=1;
+ if(inside)h=l.pond.level-pondDepth(x,z,l);
+ else if(p<1.13)h=l.pond.level+(h-l.pond.level)*smooth((p-1)/.13);
+ const base=h, candidates=[];
+ let weighted=0,total=0,maxw=0;
  for(const r of l.routes){
+  if(inside&&r.id!=='outlet')continue;
+  let best=null;
   for(let i=1;i<r.points.length;i++){
    const n=nearest(x,z,r.points[i-1],r.points[i]);
-   const half=r.width*.5,margin=1.25;
-   const w=1-smooth((n.distance-half-margin)/Math.max(7,r.width*.55));
-   if(w<=0)continue;
-   const clearance=r.id==='dragon-gate-falls'?1.15:.8;
-   const cap=n.height-clearance;
-   h=Math.min(h,base+(Math.min(base,cap)-base)*w);
+   if(!best||n.distance<best.distance-1e-8||(Math.abs(n.distance-best.distance)<=1e-8&&n.height<best.height))best=n;
   }
+  const half=r.width*.5,margin=1.25;
+  const w=1-smooth((best.distance-half-margin)/Math.max(7,r.width*.55));
+  if(w<=0)continue;
+  const cap=best.height-(r.id==='dragon-gate-falls'?1.15:1.10);
+  const target=inside?Math.min(base,cap):cap;
+  weighted+=target*w*w;total+=w*w;maxw=Math.max(maxw,w);
+  candidates.push({target,w});
  }
- // Gate's visible front is an open corridor, not a hill. Do not flatten the
- // upstream crest or outer pillars; foundation geometry is a separate mesh.
+ // Fill high headwaters with actual terrain, then enforce lower-channel
+ // clearance at overlaps without a discontinuous switch at the bank.
+ if(total)h=base+(weighted/total-base)*maxw;
+ const shaped=h;
+ for(const {target,w} of candidates)h=Math.min(h,shaped+(Math.min(shaped,target)-shaped)*w);
+ // Retain the visible gate-front approach. Side-pier foundations and
+ // the waterfall cliff face are independent geometry, not terrain spikes.
  const g=l.gate,dx=Math.abs(x-g.x),dz=z-g.z;
- if(dz>=2 && dz<26 && dx<g.width*.5+3){
+ if(!inside&&dz>=2 && dz<26 && dx<g.width*.5+3){
   const side=1-smooth((dx-g.width*.5)/3);
   const along=smooth((dz-2)/4)*(1-smooth((dz-19)/7));
   const ceiling=Math.max(l.pond.level-0.8,g.y-(dz/26)*l.scale.fallsHeight-1.2);
-  h=Math.min(h,base+(Math.min(base,ceiling)-base)*side*along);
+  h=Math.min(h,h+(Math.min(h,ceiling)-h)*side*along);
  }
  return h;
 }

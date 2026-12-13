@@ -46,21 +46,35 @@ export function sakuraArchitecture({seed=41,height=15,quality='High',lean=1}={})
 // Five rounded petals with shallow notches and a raised warm centre.
 // Geometry is local: unit flower radius, Y is the face normal.
 export function sakuraBlossomGeometry(lod='near'){
- const positions=[],colors=[],indices=[],steps=lod==='far'?4:8;
+ const positions=[],colors=[],indices=[],rows=lod==='far'?3:5,steps=lod==='far'?4:8;
  const vertex=(p,c)=>{positions.push(...p);colors.push(...c);return positions.length/3-1;};
- const center=vertex([0,.10,0],[.94,.68,.40]);
+ const face=(a,b,c)=>{ // Consistent outward (+Y) winding.
+  const x=positions[3*b]-positions[3*a],z=positions[3*b+2]-positions[3*a+2],u=positions[3*c]-positions[3*a],v=positions[3*c+2]-positions[3*a+2];
+  if(z*u-x*v<0)indices.push(a,c,b);else indices.push(a,b,c);
+ };
  for(let petal=0;petal<5;petal++){
- const angle=petal*TAU/5,dx=Math.cos(angle),dz=Math.sin(angle),sx=-dz,sz=dx;
- const root=vertex([dx*.08,.03,dz*.08],[.88,.39,.55]);
- const middle=vertex([dx*.55,.035,dz*.55],[1,.83,.88]);
- const ring=[];
- for(let j=0;j<=steps;j++){
- const a=-Math.PI/2+j*Math.PI/steps,outer=.57+.41*Math.cos(a)-.065*Math.exp(-Math.pow(a/.16,2)),w=.34*Math.sin(a);
- ring.push(vertex([dx*outer+sx*w,.055+.09*Math.abs(Math.sin(a)),dz*outer+sz*w],[1,.90,.94]));
+  const angle=petal*TAU/5,dx=Math.cos(angle),dz=Math.sin(angle),sx=-dz,sz=dx;
+  const root=vertex([dx*.045,.025,dz*.045],[.88,.34,.49]),rings=[];
+  for(let i=1;i<=rows;i++){
+   const t=i/rows,ring=[];
+   for(let j=0;j<=steps;j++){
+    const u=2*j/steps-1,span=Math.sin(Math.PI*t*.83)**.65;
+    const r=.045+.94*t-(.075*Math.exp(-((u/.24)**2))+.16*u*u)*t**4;
+    const w=.36*span*u,cupping=.035+.15*t*t+.14*u*u*t;
+    const vein=Math.exp(-Math.abs(u)*14)*Math.sin(Math.PI*t);
+    ring.push(vertex([dx*r+sx*w,cupping,dz*r+sz*w],[1-.05*(1-t),.47+.43*t-.08*vein,.60+.34*t-.04*vein]));
+   }
+   rings.push(ring);
+  }
+  for(let j=0;j<steps;j++)face(root,rings[0][j],rings[0][j+1]);
+  for(let i=1;i<rows;i++)for(let j=0;j<steps;j++){
+   const a=rings[i-1][j],b=rings[i-1][j+1],c=rings[i][j],d=rings[i][j+1];face(a,b,c);face(b,d,c);
+  }
  }
- for(let j=0;j<steps;j++)indices.push(middle,ring[j+1],ring[j]);
- indices.push(root,ring[0],middle,root,middle,ring.at(-1),center,root,ring[0]);
- }
+ // Raised central nectary with golden anther dots, in the same geometry batch.
+ const center=vertex([0,.13,0],[.99,.73,.37]),rim=[];
+ for(let i=0;i<10;i++){const a=i*TAU/10;rim.push(vertex([.11*Math.cos(a),.085,.11*Math.sin(a)],[.94,.56,.29]));}
+ for(let i=0;i<10;i++)face(center,rim[i],rim[(i+1)%10]);
  return {positions:new Float32Array(positions),colors:new Float32Array(colors),indices:new Uint16Array(indices)};
 }
 // Cherry bark: horizontal lenticels and subtle fine vertical fissures.

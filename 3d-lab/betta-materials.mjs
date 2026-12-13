@@ -1,6 +1,6 @@
 // Authored procedural microdetail, not photographic scans or AI imagery.
 // Compatible with existing betta body / fin UVs and Three.js MeshPhysicalMaterial.
-import {bettaAnatomy,deformBetta} from './betta-anatomy.mjs';
+import {bettaAnatomy,deformBetta,smoothBettaSeam} from './betta-anatomy.mjs';
 const sat=x=>Math.max(0,Math.min(1,x));
 const rgb=h=>[(h>>16&255)/255,(h>>8&255)/255,(h&255)/255];
 const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
@@ -41,7 +41,7 @@ export function createBettaMaterials(T,profile,size=128){
  const textures=[];
  const texture=(pixels,kind,isColor)=>{const t=new T.DataTexture(pixels,size,size,T.RGBAFormat);t.colorSpace=isColor?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=T.ClampToEdgeWrapping;t.wrapT=kind==='skin'?T.RepeatWrapping:T.ClampToEdgeWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;textures.push(t);return t;};
  const maps=kind=>{const a=fishTexturePixels(profile,kind,size);return {map:texture(a.color,kind,true),bumpMap:texture(a.bump,kind,false),roughnessMap:texture(a.rough,kind,false)};};
- const body=new T.MeshPhysicalMaterial({...maps('skin'),color:0xffffff,roughness:1,metalness:.06,iridescence:.22,iridescenceIOR:1.3,clearcoat:.18,clearcoatRoughness:.37,bumpScale:profile.bodyLength*.002});
+ const body=new T.MeshPhysicalMaterial({...maps('skin'),color:0xffffff,roughness:1,metalness:.06,iridescence:profile.form==='marble'?.20:profile.form==='plakat'?.36:.28,iridescenceIOR:1.3,iridescenceThicknessRange:[110,280],clearcoat:.18,clearcoatRoughness:.37,bumpScale:profile.bodyLength*.002});
  // Alpha in the colour map shows thinner membrane between fin rays.
  const fin=new T.MeshPhysicalMaterial({...maps('fin'),color:0xffffff,roughness:1,metalness:0,side:T.DoubleSide,transparent:true,depthWrite:false,alphaTest:.08,forceSinglePass:true,bumpScale:profile.bodyLength*.0008});
  return {body,fin,dispose(){body.dispose();fin.dispose();for(const t of textures)t.dispose();}};
@@ -49,18 +49,18 @@ export function createBettaMaterials(T,profile,size=128){
 function meshGeometry(T,data){
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.BufferAttribute(data.positions.slice(),3).setUsage(T.DynamicDrawUsage));
- g.setAttribute('uv',new T.BufferAttribute(data.uvs,2));g.setIndex(new T.BufferAttribute(data.indices,1));g.computeVertexNormals();g.computeBoundingSphere();
+ g.setAttribute('uv',new T.BufferAttribute(data.uvs,2));g.setIndex(new T.BufferAttribute(data.indices,1));g.computeVertexNormals();smoothBettaSeam(g.attributes.normal.array,data.seam);g.computeBoundingSphere();g.boundingSphere.radius*=1.5;
  return g;
 }
 export function createBettaModel(T,profile,{textureSize=128}={}){
  const a=bettaAnatomy(profile),materials=createBettaMaterials(T,profile,textureSize),group=new T.Group(),animated=[],eyes=[];
  group.name=profile.id;
- const add=(data,fin)=>{const mesh=new T.Mesh(meshGeometry(T,data),fin?materials.fin:materials.body);mesh.castShadow=!fin;mesh.receiveShadow=true;mesh.frustumCulled=false;group.add(mesh);animated.push({mesh,data,fin});};
- add(a.body,false);for(const f of Object.values(a.fins))add(f,true);
+ const add=(data,fin,kind='')=>{const mesh=new T.Mesh(meshGeometry(T,data),fin?materials.fin:materials.body);mesh.castShadow=!fin;mesh.receiveShadow=true;group.add(mesh);animated.push({mesh,data,options:{fin,kind,phase:0,activity:1,out:mesh.geometry.attributes.position.array}});};
+ add(a.body,false);for(const [kind,f] of Object.entries(a.fins))add(f,true,kind);
  const eyeMaterial=new T.MeshPhysicalMaterial({color:0x16191d,roughness:.2,clearcoat:.8});
- for(const e of a.eyes){const m=new T.Mesh(new T.SphereGeometry(e.radius,12,8),eyeMaterial);m.position.set(...e.position);group.add(m);eyes.push({mesh:m,base:e.position});}
- return {group,update(time,phase=0){
- for(const {mesh,data,fin} of animated){const p=mesh.geometry.attributes.position;p.array.set(deformBetta(data,profile,time,{fin,phase}));p.needsUpdate=true;mesh.geometry.computeVertexNormals();}
- for(const e of eyes){const p=deformBetta({positions:e.base,uvs:[0,0]},profile,time,{phase});e.mesh.position.set(...p);}
+ for(const e of a.eyes){const m=new T.Mesh(new T.SphereGeometry(e.radius,12,8),eyeMaterial);m.position.set(...e.position);group.add(m);eyes.push({mesh:m,data:{positions:e.position,uvs:[0,0]},options:{out:new Float32Array(3),phase:0,activity:1}});}
+ return {group,update(time,phase=0,activity=1){
+ for(const {mesh,data,options} of animated){options.phase=phase;options.activity=activity;deformBetta(data,profile,time,options);mesh.geometry.attributes.position.needsUpdate=true;mesh.geometry.computeVertexNormals();smoothBettaSeam(mesh.geometry.attributes.normal.array,data.seam);}
+ for(const e of eyes){e.options.phase=phase;e.options.activity=activity;const p=deformBetta(e.data,profile,time,e.options);e.mesh.position.set(p[0],p[1],p[2]);}
  },dispose(){for(const e of [...animated,...eyes])e.mesh.geometry.dispose();eyeMaterial.dispose();materials.dispose();group.removeFromParent();}};
 }

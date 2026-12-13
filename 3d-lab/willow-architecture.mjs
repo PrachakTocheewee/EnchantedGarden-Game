@@ -1,6 +1,7 @@
 // Mature weeping willow candidate: irregular arched limbs and fine pendant shoots.
 // Metres, local tree space, origin at ground. Not an approved rendered asset.
 import {speciesLeafMesh} from './species-leaves.mjs';
+import {bindSignatureTreeWind} from './signature-tree-wind.mjs';
 const TAU=2*Math.PI;
 const plus=(a,b)=>a.map((v,i)=>v+b[i]),minus=(a,b)=>a.map((v,i)=>v-b[i]),scale=(a,s)=>a.map(v=>v*s);
 const dot=(a,b)=>a.reduce((v,x,i)=>v+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -70,7 +71,8 @@ export function buildWillow(T,parent,{barkMaterial,leafMaterial,...options}){
  const q=new T.Quaternion(),m=new T.Matrix4(),up=new T.Vector3(0,1,0),pos=new T.Vector3(),dir=new T.Vector3(),s=new T.Vector3(),color=new T.Color();
  for(let i=0;i<a.leafSites.length;i++){const l=a.leafSites[i];pos.set(...l.position);dir.set(...l.direction);q.setFromUnitVectors(up,dir);s.setScalar(l.length/1.35);m.compose(pos,q,s);foliage.setMatrixAt(i,m);color.setRGB(l.tint*.91,l.tint,l.tint*.85);foliage.setColorAt(i,color);}
  foliage.instanceMatrix.needsUpdate=true;foliage.instanceColor.needsUpdate=true;foliage.computeBoundingSphere();bark.castShadow=true;bark.receiveShadow=true;foliage.receiveShadow=true;foliage.castShadow=a.quality==='High';group.add(bark,foliage);parent.add(group);
- return {group,architecture:a,dispose(){parent.remove(group);bark.geometry.dispose();foliage.geometry.dispose();foliage.dispose?.();}};
+ const wind=bindSignatureTreeWind(T,group,{height:a.height,kind:'willow'});
+ return {group,architecture:a,updateWind(time,strength=1){wind.update(time,strength);},dispose(){wind.dispose();parent.remove(group);bark.geometry.dispose();foliage.geometry.dispose();foliage.dispose?.();}};
 }
 // Shared bounded wind offset for a later shader integration; not a live wind rig.
 export function willowWindOffset(position,time,height=13){const [x,y,z]=position,w=Math.max(0,Math.min(1,y/height));return [.16*w*w*Math.sin(time*1.3+x*.27+z*.19),0,.09*w*w*Math.cos(time*1.1+z*.33)];}

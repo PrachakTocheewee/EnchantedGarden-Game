@@ -12,18 +12,18 @@ function section(t){
 }
 function buffer(pos,uv,idx){return {positions:new Float32Array(pos),uvs:new Float32Array(uv),indices:new Uint16Array(idx)};}
 export function bettaBody(profile,{rings=32,sides=24}={}){
- const L=profile.bodyLength;if(!(L>=.04&&L<=.07)||rings<8||sides<8||rings*sides>60000)throw new RangeError('invalid fish geometry');
- const pos=[],uv=[],idx=[];
+ const L=profile.bodyLength;if(!(L>=.04&&L<=.07)||rings<8||sides<8||(rings+1)*(sides+1)+2>65535)throw new RangeError('invalid fish geometry');
+ const pos=[],uv=[],idx=[],stride=sides+1;
  for(let i=0;i<=rings;i++){
  const t=i/rings,[h,w]=section(t);
- for(let j=0;j<sides;j++){
- const a=j/sides*TAU;
+ for(let j=0;j<=sides;j++){
+ const a=(j===sides?0:j/sides)*TAU;
  pos.push(L*(.5-t),L*h*Math.cos(a),L*w*Math.sin(a));uv.push(t,j/sides);
  }}
- for(let i=0;i<rings;i++)for(let j=0;j<sides;j++){const a=i*sides+j,b=i*sides+(j+1)%sides,c=a+sides,d=b+sides;idx.push(a,c,b,b,c,d);}
+ for(let i=0;i<rings;i++)for(let j=0;j<sides;j++){const a=i*stride+j,b=a+1,c=a+stride,d=b+stride;idx.push(a,c,b,b,c,d);}
  // Close the mouth and peduncle with small fans.
- for(const end of [0,rings]){const k=pos.length/3;pos.push(L*(.5-end/rings),0,0);uv.push(end/rings,.5);for(let j=0;j<sides;j++){const a=end*sides+j,b=end*sides+(j+1)%sides;idx.push(k,...(end===0?[a,b]:[b,a]));}}
- return buffer(pos,uv,idx);
+ for(const end of [0,rings]){const k=pos.length/3;pos.push(L*(.5-end/rings),0,0);uv.push(end/rings,.5);for(let j=0;j<sides;j++){const a=end*stride+j,b=a+1;idx.push(k,...(end===0?[a,b]:[b,a]));}}
+ return {...buffer(pos,uv,idx),seam:{rings,stride}};
 }
 function membrane(L,root,edge,{rays=24,rows=6}={}){
  const pos=[],uv=[],idx=[];
@@ -54,11 +54,27 @@ export function bettaAnatomy(profile){
 }
 // Apply the same travelling body wave to all attached fin roots; distal
 // membranes add a small independent flutter. Always sample rest vertices.
-export function deformBetta(mesh,profile,time,{fin=false,phase=0}={}){
- const p=mesh.positions,L=profile.bodyLength,out=new Float32Array(p.length);
+export function deformBetta(mesh,profile,time,{fin=false,phase=0,kind='',activity=1,out}={}){
+ const p=mesh.positions,L=profile.bodyLength;out=out??new Float32Array(p.length);
+ if(out.length!==p.length||out===p)throw new RangeError('deformation requires separate output of matching size');
+ const effort=clamp(activity,.15,1.5);
  for(let i=0;i<p.length;i+=3){
  const x=p[i],t=clamp(.5-x/L,0,1.8),a=.065*L*Math.pow(t,1.6);
- const v=fin?mesh.uvs[i/3*2+1]:0;
- out[i]=x;out[i+1]=p[i+1];out[i+2]=p[i+2]+a*Math.sin(TAU*(2.1*time-.72*t)+phase)+(fin?.035*L*v*v*Math.sin(TAU*(3.2*time-t)+phase):0);
+ const u=fin?mesh.uvs[i/3*2]:0,v=fin?mesh.uvs[i/3*2+1]:0;
+ const paired=kind.startsWith('pectoral'),side=kind.endsWith('Left')?-1:1;
+ const flutter=fin?L*v*v*(paired?.024:.041)*effort*Math.sin(TAU*((paired?4.2:2.7)*time-.85*v-.27*u)+phase+(paired?side*.65:0)):0;
+ out[i]=x;out[i+1]=p[i+1]+(fin?.012*L*v*v*Math.sin(TAU*(1.65*time-.55*u-.3*v)+phase):0);
+ out[i+2]=p[i+2]+a*effort*Math.sin(TAU*(2.1*time-.72*t)+phase)+flutter;
  }return out;
+}
+
+// Keep UV seam vertices distinct, but weld their normals after deformation.
+export function smoothBettaSeam(normals,seam){
+ if(!seam)return normals;
+ const {rings,stride}=seam;
+ for(let i=0;i<=rings;i++){
+  const a=i*stride*3,b=a+(stride-1)*3;
+  const x=normals[a]+normals[b],y=normals[a+1]+normals[b+1],z=normals[a+2]+normals[b+2],len=Math.hypot(x,y,z)||1;
+  normals[a]=normals[b]=x/len;normals[a+1]=normals[b+1]=y/len;normals[a+2]=normals[b+2]=z/len;
+ }return normals;
 }

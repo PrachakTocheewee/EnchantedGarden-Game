@@ -1,6 +1,7 @@
 // Shared procedural shore PBR detail. Candidate textures, not photographic scans.
 // Wetness is a continuous parameter, not a separate material per rock.
 import {reliefNormal} from './material-relief.mjs';
+import {sanctuaryWetSrgb} from './sanctuary-surface-style.mjs';
 const sat=x=>Math.max(0,Math.min(1,x)),mix=(a,b,t)=>a+(b-a)*t;
 const fract=x=>x-Math.floor(x),smooth=x=>{x=sat(x);return x*x*(3-2*x);};
 const mod=(n,m)=>((n%m)+m)%m;
@@ -44,8 +45,8 @@ export function shoreSurfaceSample(kind,u,v,seed=37){
  }
  return {height:sat(height),color:palette[kind].map(c=>sat(c*variation)),roughness:sat((kind==='moss'?.91:kind==='rock'?.79:.86)+.09*(1-height)),ao:sat(.65+.35*height)};
 }
-export function applyWetness(sample,wetness){
- const w=sat(wetness);return {...sample,color:sample.color.map((c,i)=>c*mix(1,[.64,.72,.76][i],w)),roughness:mix(sample.roughness,.32,w),clearcoat:.18*w};
+export function applyWetness(sample,wetness,kind='rock'){
+ const w=sat(wetness);return {...sample,color:sanctuaryWetSrgb(sample.color,kind,w),roughness:mix(sample.roughness,.32,w),clearcoat:.18*w};
 }
 export function shorePbrPixels(kind,{size=128,seed=37}={}){
  if(!Number.isInteger(size)||size<16||size>512)throw new RangeError('invalid texture resolution');

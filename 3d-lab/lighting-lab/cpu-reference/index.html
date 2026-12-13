@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><title>Lighting Lab · Enchanted Garden</title>
+<style>body{background:#0c191d;color:#e8ede6;font:16px system-ui;max-width:960px;margin:4vh auto;padding:1rem}canvas{width:100%;display:block;margin:20px 0}button,select{padding:.5rem;background:#214044;color:inherit;border:1px solid #75998d}input{vertical-align:middle}label{display:inline-block;margin:6px}</style>
+<h1>Lighting Lab</h1>
+<p>ฉากอ้างอิง CPU · Asia/Bangkok · 320 × 180</p>
+<label><input type="checkbox" id="live" checked> เวลาจริง</label>
+<label>เวลา <input id="hour" type="range" min="0" max="1439" value="720"><output id="clock"></output></label>
+<label>มุมรอบตัว <input id="yaw" type="range" min="-180" max="180" value="0"></label>
+<select id="view"><option>ระดับสายตา</option><option>มุมสูง</option><option>ท้องฟ้า</option></select>
+<canvas width="320" height="180"></canvas>
+<button>Solar</button> <button>Lunar</button> <button>Eclipse</button> <button>Reset</button>
+<p id="stats"></p>
+<script type="module">
+import {render,sampleLight} from './lighting.mjs';
+const el=id=>document.getElementById(id);
+const ctx=document.querySelector('canvas').getContext('2d'),frame=ctx.createImageData(320,180);
+let event=null;
+el('hour').oninput=()=>el('live').checked=false;
+for(const btn of document.querySelectorAll('button'))btn.onclick=()=>{
+  event=btn.textContent==='Reset'?null:{type:btn.textContent,start:performance.now(),duration:12000};
+};
+function draw(now){
+  const ms=Date.now(),time=el('live').checked?ms:
+    Math.floor((ms+25200000)/86400000)*86400000-25200000+Number(el('hour').value)*60000;
+  const l=sampleLight(time,event&&{...event,start:time-now+event.start});
+  el('clock').value=new Date(time+25200000).toISOString().slice(11,16);
+  const v=el('view').selectedIndex,start=performance.now();
+  render(frame.data,320,180,l,now/1000,el('yaw').value*Math.PI/180,[-.12,-.92,.55][v],v===1?9:2);
+  ctx.putImageData(frame,0,0);
+  el('stats').textContent='CPU '+(performance.now()-start).toFixed(1)+' ms/frame';
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script></html>

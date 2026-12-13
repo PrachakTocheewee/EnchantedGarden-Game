@@ -3,13 +3,14 @@
 // Candidate for game integration, not an approved rendered asset.
 import {valley,terrainHeight} from './valley-600-layout.mjs';
 import {sanctuaryWaterMeshes} from './sanctuary-water-ribbon.mjs';
+import {sanctuaryRockUvPerMetre,sanctuarySurfaceTint} from './sanctuary-surface-style.mjs';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const noise=(x,z)=>.55*Math.sin(x*.79+z*.31)+.30*Math.sin(x*1.81-z*.94)+.15*Math.cos(x*3.22+z*2.07);
 export function channelRockBed(ribbon,{layout=valley}={}){
  const {positions:water,rows,stride}=ribbon;
  if(rows<2||stride<2||water.length!==rows*stride*3)throw new RangeError('invalid water ribbon');
  const positions=[],uvs=[],colors=[],indices=[],topCount=rows*stride,fall=ribbon.id==='dragon-gate-falls';
- const push=(x,y,z,wet)=>{positions.push(x,y,z);uvs.push(x*.45,-z*.45);const n=noise(x,z),tone=.83+n*.10;colors.push(tone*(1-.24*wet),tone*(1-.16*wet),tone*(1-.13*wet));};
+ const push=(x,y,z,wet)=>{positions.push(x,y,z);uvs.push(x*sanctuaryRockUvPerMetre,-z*sanctuaryRockUvPerMetre);const n=noise(x,z);colors.push(...sanctuarySurfaceTint('rock',wet,.5+.5*n));};
  for(let i=0;i<topCount;i++){
  const x=water[i*3],y=water[i*3+1],z=water[i*3+2],u=(i%stride)/(stride-1);
  // A subtle irregular bed, slightly deeper along the centre.

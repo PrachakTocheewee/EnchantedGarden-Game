@@ -1,0 +1,18 @@
+import { cp, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { checkEngine } from './engine-preflight.mjs';
+const root=new URL('../',import.meta.url);
+const u=p=>new URL(p,root);
+const report=await checkEngine(fileURLToPath(root));
+if(!report.ok)throw new Error(report.errors.join('\n'));
+await rm(u('dist/'),{recursive:true,force:true});
+await cp(u('3d-lab/'),u('dist/'),{recursive:true});
+await mkdir(u('dist/vendor/three/'),{recursive:true});
+for(const part of ['build','examples/jsm'])await cp(u(`node_modules/three/${part}/`),u(`dist/vendor/three/${part}/`),{recursive:true});
+await cp(u('node_modules/three/LICENSE'),u('dist/vendor/three/LICENSE'));
+const page=u('dist/index.html');
+const src=await readFile(page,'utf8');
+const re=/<script type="importmap">[\s\S]*?<\/script>/g;
+if([...src.matchAll(re)].length!==1)throw Error('Expected exactly one import map');
+await writeFile(page,src.replace(re,'<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>'));
+console.log(`V21 browser preview built: ${report.modules} verified engine and scene modules.`);

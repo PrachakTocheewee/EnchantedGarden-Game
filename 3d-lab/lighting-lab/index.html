@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enchanted Garden • Lighting Lab</title>
+<style>
+body{margin:0;background:#101f28;color:#fff;font:14px system-ui}
+aside{position:fixed;left:2vw;bottom:3vh;right:2vw;max-width:730px;padding:14px;background:#071b21df;border:1px solid #bfd9bd55;border-radius:15px}
+button,select,input{accent-color:#d9cb96;background:#284348;color:inherit;border:none;padding:7px;border-radius:6px;margin:3px;vertical-align:middle}
+output{display:block;color:#e6d8ac;white-space:pre-wrap}
+</style>
+<aside>
+<strong>ENCHANTED GARDEN · LIGHTING LAB</strong>
+<output id="status">กำลังโหลด Three.js…</output>
+<button id="live">กรุงเทพฯ</button><input aria-label="นาทีของวัน" type="range" id="minutes" min="0" max="1439">
+<select id="view"><option>ริมสระ</option><option>ใต้ต้นไม้</option><option>เหนือสวน</option><option>ท้องฟ้า</option></select>
+<button data-kind="Solar">Solar</button><button data-kind="Lunar">Lunar</button><button data-kind="Eclipse">Eclipse</button>
+<button id="reset">คืนค่า</button><button id="bench">วัด FPS A/B</button><button id="sheet">ภาพ 16 มุมและเวลา</button>
+<output id="result"></output>
+</aside>
+<script type="module">
+import * as T from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js';
+import {lightingClock,bangkokHour} from './clock.mjs';
+
+const $=id=>document.getElementById(id);
+const scene=new T.Scene(), camera=new T.PerspectiveCamera(62,1,.05,170);
+const renderer=new T.WebGLRenderer({antialias:true});
+document.body.append(renderer.domElement);
+renderer.toneMapping=T.ACESFilmicToneMapping;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=T.PCFSoftShadowMap;
+function resize(){
+  renderer.setPixelRatio(devicePixelRatio);
+  renderer.setSize(innerWidth,innerHeight);
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+}
+resize();
+addEventListener('resize',resize);
+const fog=new T.FogExp2(0xcce5eb,.016);
+scene.fog=fog;
+const uniforms={
+  sun:{value:new T.Vector3()}, moon:{value:new T.Vector3()},
+  day:{value:1},gold:{value:0},aurora:{value:0},t:{value:0},
+  eventMix:{value:new T.Vector3()}
+};
+const vertexShader=`
+varying vec3 world;
+void main(){
+  vec4 p=modelMatrix*vec4(position,1.);
+  world=p.xyz;
+  gl_Position=projectionMatrix*viewMatrix*p;
+}`;
+const atmosphere=`
+varying vec3 world;
+uniform vec3 sun,moon,eventMix;
+uniform float day,gold,aurora,t;
+float hash(vec2 p){
+  vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+float noise(vec2 p){
+  vec2 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+             mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+float mist(vec2 p){
+  return .54*noise(p)+.27*noise(p*2.04+7.)+.13*noise(p*4.16)+.06*noise(p*8.3);
+}
+// Crater-free point sprites in the sky projection, with five tapered rays.
+float stars(vec3 d){
+  vec2 p=d.xz*115./sqrt(1.+max(0.,d.y));
+  vec2 cell=floor(p);
+  float r=hash(cell);
+  if(r<.945)return 0.;
+  vec2 v=fract(p)-.2-.6*vec2(hash(cell+3.),hash(cell-5.));
+  float a=atan(v.y,v.x+.000001);
+  float radius=length(v)/(.06+.13*hash(cell+9.));
+  float ray=.46+.54*pow(.5+.5*sin(5.*a),3.);
+  return (1.-smoothstep(ray*.35,ray,radius))*(.23+1.75*hash(cell+20.));
+}
+vec3 sky(vec3 d){
+  float h=max(d.y,0.),u=sqrt(h);
+  vec3 horizon=mix(vec3(.056,.094,.16),vec3(.79,.94,1.13),day);
+  horizon=mix(horizon,vec3(1.45,.54,.24),gold*.83);
+  vec3 col=mix(horizon,mix(vec3(.005,.011,.045),vec3(.075,.32,.82),day),u);
+  float vis=smoothstep(.015,.18,h);
+  float ss=max(dot(sun,d),0.),mm=max(dot(moon,d),0.);
+  vec2 p=d.xz/max(.12,h+.08);
+  float veil=mist(vec2(p.x*1.3+t*.022,p.y*.5));
+  col+=vis*aurora*mix(vec3(.13,.9,.53),vec3(.51,.22,.93),h)
+       *exp(-14.*abs(h-.15-.53*veil))*(.3+.7*noise(p*vec2(19.,.8)+t*.03));
+  col+=vis*(1.-day)*stars(d)*vec3(.87,.94,1.);
+  float sd=length(d-sun),md=length(d-moon);
+  vec3 warmth=mix(vec3(1.,.91,.68),vec3(1.,.38,.12),gold);
+  col+=warmth*(.52+eventMix.x)*pow(ss,38.)*(1.-eventMix.z)*smoothstep(-.09,.04,sun.y);
+  col+=vec3(.35,.56,1.)*(.32+eventMix.y)*pow(mm,130.)*(1.-day);
+  if(d.y>0.){
+    float disk=1.-smoothstep(.016,.018,sd);
+    col+=warmth*(10.*disk+eventMix.z*2.*exp(-230.*abs(sd-.018)));
+    col=mix(col,vec3(.006),eventMix.z*(1.-smoothstep(.015,.017,sd)));
+    vec3 n=normalize(d-moon*dot(d,moon)-moon*sqrt(max(0.,.000484-md*md))+.0000001);
+    float phase=smoothstep(-.1,.1,dot(n,sun));
+    col=mix(col,vec3(.86,1.14,1.7)*(1.+eventMix.y),
+      phase*(1.-smoothstep(.020,.022,md))*(1.-.78*day)*(1.-eventMix.z));
+  }
+  vec2 wind=vec2(.019,.006)*t;
+  float c=mist(p*1.8+wind+.37*noise(p*3.-wind*.4));
+  vec3 cloud=mix(vec3(.07,.105,.19),vec3(1.27,1.32,1.39),day);
+  cloud+=gold*vec3(.78,.29,.11);
+  return mix(col,cloud*(.74+.35*c),vis*.78*smoothstep(.49,.73,c));
+}
+`;
+function shader(body,side=T.FrontSide){
+  return new T.ShaderMaterial({uniforms,vertexShader,side,fragmentShader:atmosphere+body+`
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`});
+}
+function mesh(geo,mat,x,y,z,shadow=true){
+  const o=new T.Mesh(geo,mat);
+  o.position.set(x,y,z);
+  o.castShadow=o.receiveShadow=shadow;
+  scene.add(o);
+  return o;
+}
+const dome=mesh(new T.SphereGeometry(120,48,24),shader(`
+void main(){gl_FragColor=vec4(sky(normalize(world-cameraPosition)),1.);
+`,T.BackSide),0,0,0,false);
+dome.material.depthWrite=false;
+dome.renderOrder=10;
+const pool=mesh(new T.CircleGeometry(3.6,96),shader(`
+void main(){
+  vec2 p=world.xz;
+  vec3 v=normalize(cameraPosition-world);
+  vec3 n=normalize(vec3(.024*sin(p.x*8.+p.y*3.+t)+.01*sin(p.y*13.-t),1.,
+                        .032*cos(p.y*6.-t*.75+p.x)));
+  vec3 r=reflect(-v,n);
+  float fresnel=.08+.88*pow(1.-clamp(dot(v,n),0.,1.),4.);
+  vec3 water=vec3(.012,.16,.15)*(.23+day);
+  gl_FragColor=vec4(mix(water,sky(r),fresnel),1.);
+`),0,.024,0,false);
+pool.rotation.x=-Math.PI/2;
+pool.scale.y=.78;
+
+const fill=new T.HemisphereLight(0xcde5ff,0x91a46c,1);
+scene.add(fill);
+function key(color){
+  const light=new T.DirectionalLight(color,1);
+  light.castShadow=true;
+  light.shadow.mapSize.set(2048,2048);
+  Object.assign(light.shadow.camera,{left:-15,right:15,top:15,bottom:-15,near:.5,far:62});
+  light.shadow.camera.updateProjectionMatrix();
+  light.shadow.normalBias=.019;
+  light.shadow.bias=-.00017;
+  scene.add(light);
+  return light;
+}
+const solar=key(0xfff1db),lunar=key(0xb6ceff);
+// Diffuse ground bounce approximation, with soft contact occlusion at roots and stones.
+const bounce=new T.DirectionalLight(0x9cb67b,.2);
+bounce.position.set(-3,-4,1);
+scene.add(bounce);
+const surface=color=>new T.MeshStandardMaterial({color,roughness:.84});
+const ground=mesh(new T.CircleGeometry(55,100),surface(0x608341),0,0,0,false);
+ground.rotation.x=-Math.PI/2;
+ground.receiveShadow=true;
+const contact=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,
+  vertexShader:'varying vec2 q;void main(){q=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec2 q;void main(){gl_FragColor=vec4(.008,.016,.009,.58*(1.-smoothstep(.02,.5,length(q))));}'
+});
+let seed=1213;
+const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+const unit=new T.IcosahedronGeometry(1,1);
+const matrix=new T.Object3D();
+function batch(geometry,material,rows,cast=true){
+  const o=new T.InstancedMesh(geometry,material,rows.length);
+  rows.forEach(([x,y,z,w,h,b,angle=0,tilt=0],i)=>{
+    matrix.position.set(x,y,z);
+    matrix.rotation.set(tilt,angle,0,'YXZ');
+    matrix.scale.set(w,h,b);
+    matrix.updateMatrix();
+    o.setMatrixAt(i,matrix.matrix);
+  });
+  o.castShadow=o.receiveShadow=cast;
+  scene.add(o);
+  return o;
+}
+const roots=[],logs=[],leaves=[],stones=[],moss=[],caps=[],stems=[],flowers=[];
+for(let i=0;i<31;i++){
+  const a=i*2.4,r=6+rand()*10,x=r*Math.cos(a),z=r*Math.sin(a);
+  if(Math.abs(x)<3.4)continue;
+  const h=4+rand()*4;
+  logs.push([x,h/2,z,1,h,1]);
+  roots.push([x,.01,z,2.7,2.7,1,0,-Math.PI/2]);
+  for(let j=0;j<430;j++){
+    const u=rand()*6.283,d=2.55*Math.sqrt(rand());
+    leaves.push([x+d*Math.cos(u),h+rand()*1.65-d*.4,z+d*Math.sin(u),.34,.073,.16,u,rand()-.5]);
+  }
+}
+for(let i=0;i<115;i++){
+  const a=rand()*6.283,r=3.66+rand()*.57,x=r*Math.cos(a),z=.8*r*Math.sin(a);
+  const w=.09+rand()*.37;
+  stones.push([x,.045,z,w,w*.55,w*.8,a]);
+  roots.push([x,.009,z,3*w,3*w,1,0,-Math.PI/2]);
+  if(i%2)moss.push([x,w*.48+.055,z,w*.71,w*.15,w*.61,a]);
+  for(let j=0;j<6;j++){
+    const u=rand()*6.28,d=4.3+rand()*3;
+    const X=d*Math.cos(u),Z=d*.81*Math.sin(u),h=.09+rand()*.26;
+    stems.push([X,h/2,Z,.018,h,.018]);
+    if(j===0)caps.push([X,h,Z,.12,.072,.12]);
+    else for(let k=0;k<5;k++){
+      const v=k*Math.PI*.4;
+      flowers.push([X+.051*Math.cos(v),h,Z+.051*Math.sin(v),.036,.023,.068,-v+Math.PI/2,.35]);
+    }
+  }
+}
+const fungi=surface(0xffb583),lichen=surface(0x83b555),petals=surface(0xffa3c5);
+batch(new T.PlaneGeometry(),contact,roots,false);
+batch(new T.CylinderGeometry(.17,.42,1,12),surface(0x634433),logs);
+batch(unit,surface(0x529346),leaves);
+batch(unit,surface(0x646667),stones);
+batch(unit,lichen,moss);
+batch(unit,fungi,caps);
+batch(unit,petals,flowers);
+batch(new T.CylinderGeometry(1,1,1,6),surface(0x879454),stems);
+const swarm=new T.BufferGeometry();
+const points=[];
+for(let i=0;i<135;i++){
+  const a=rand()*6.28,d=2+rand()*6;
+  points.push(Math.cos(a)*d,.38+rand()*1.65,Math.sin(a)*d);
+}
+swarm.setAttribute('position',new T.Float32BufferAttribute(points,3));
+const flies=new T.Points(swarm,new T.ShaderMaterial({
+  uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  vertexShader:`
+  uniform float t,day;
+  varying float glow;
+  void main(){
+    float a=position.x*4.+position.z*3.;
+    vec3 p=position+.32*vec3(sin(t*.6+a),sin(t*.83+a),cos(t*.52-a));
+    glow=(1.-day)*smoothstep(-.6,1.,sin(a+t*(1.5+.4*cos(a))));
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+    gl_PointSize=clamp(85./gl_Position.w,3.,35.);
+  }`,
+  fragmentShader:`
+  varying float glow;
+  void main(){
+    float d=length(gl_PointCoord-.5);
+    gl_FragColor=vec4(1.,.94,.39,glow*(exp(-100.*d)+.26*exp(-18.*d)));
+  }`
+}));
+scene.add(flies);
+
+const clock=lightingClock(),neutral=lightingClock();
+let manual=false,stop=[],benchmark=null;
+const format=new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit'});
+const views=[[0,1.45,6,0,1,-3],[4.8,.85,2,0,1,0],[0,10,11,0,0,0],[0,1,0,5,5,0]];
+function aim(){
+  const [x,y,z,a,b,c]=views[$('view').selectedIndex];
+  camera.position.set(x,y,z);
+  camera.lookAt(a,b,c);
+}
+aim();
+$('view').onchange=aim;
+$('minutes').oninput=()=>manual=true;
+$('live').onclick=()=>manual=false;
+function trigger(kind,duration){
+  const now=performance.now();
+  const cancel=clock.trigger(kind,now,duration);
+  stop=stop.filter(f=>f.until>now);
+  cancel.until=now+(duration??12000);
+  stop.push(cancel);
+  return ()=>cancel(performance.now());
+}
+window.lightingLab={trigger,reset(){
+  stop.forEach(f=>f(performance.now()));
+  stop=[];
+}};
+document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>trigger(b.dataset.kind));
+$('reset').onclick=window.lightingLab.reset;
+const blue=new T.Color(0x94baff),ivory=new T.Color(0xfff4df),amber=new T.Color(0xff9849);
+const dawn=new T.Color(0xffb78a),midday=new T.Color(0xc7e1fc);
+function apply(p,time){
+  const {Solar,Lunar,Eclipse}=p.weights;
+  uniforms.eventMix.value.set(Solar,Lunar,Eclipse);
+  for(const name of ['day','gold','aurora'])uniforms[name].value=p[name];
+  uniforms.t.value=time*.001;
+  for(const [name,light] of [['sun',solar],['moon',lunar]]){
+    light.position.fromArray(p[name]).multiplyScalar(30);
+    uniforms[name].value.fromArray(p[name]);
+  }
+  solar.color.copy(ivory).lerp(amber,p.gold);
+  solar.intensity=p.direct;
+  lunar.intensity=p.lunar;
+  solar.castShadow=p.direct>=p.lunar;
+  lunar.castShadow=!solar.castShadow;
+  fill.color.copy(blue).lerp(midday,p.day).lerp(dawn,.37*p.gold);
+  fill.intensity=p.ambient*1.65;
+  bounce.intensity=.045+.19*p.day;
+  fog.color.setHex(0x394d70).lerp(midday,p.day).lerp(dawn,p.gold*.8);
+  fog.density=.013+.005*p.night;
+  renderer.toneMappingExposure=p.exposure;
+  fungi.emissive.setHex(0xff823d).multiplyScalar(.81*p.night);
+  lichen.emissive.setHex(0x45eeab).multiplyScalar(.26*p.night);
+  petals.emissive.setHex(0xfb68bb).multiplyScalar(.17*p.night);
+}
+
+// Compare fixed illumination with live atmosphere at identical resolution and pose.
+// Both passes retain all opaque geometry, contacts and the dominant shadow map.
+const reflective=pool.material,flat=surface(0x347674);
+function baseline(on){
+  pool.material=on?flat:reflective;
+  dome.visible=flies.visible=!on;
+  scene.fog=on?null:fog;
+  scene.background=on?fog.color:null;
+}
+function timestamp(){
+  const ms=Date.now();
+  if(!manual)return ms;
+  return Math.round(ms-bangkokHour(ms)*3600000)+Number($('minutes').value)*60000;
+}
+let drag=null;
+const canvas=renderer.domElement;
+canvas.style.touchAction='none';
+canvas.onpointerdown=e=>{
+  if(benchmark)return;
+  canvas.setPointerCapture(e.pointerId);
+  camera.rotation.reorder('YXZ');
+  drag=[e.clientX,e.clientY,camera.rotation.x,camera.rotation.y];
+};
+canvas.onlostpointercapture=()=>drag=null;
+canvas.onpointermove=e=>{
+  if(!drag||benchmark)return;
+  camera.rotation.y=drag[3]-(e.clientX-drag[0])*.005;
+  camera.rotation.x=T.MathUtils.clamp(drag[2]-(e.clientY-drag[1])*.005,-1.56,1.56);
+};
+$('sheet').onclick=()=>{
+  const table=document.createElement('canvas');
+  const w=480,h=Math.round(w*canvas.height/canvas.width);
+  table.width=w*4;
+  table.height=4*(h+30);
+  const ctx=table.getContext('2d');
+  const ms=timestamp(),start=Math.round(ms-bangkokHour(ms)*3600000);
+  const index=$('view').selectedIndex,pose=camera.quaternion.clone();
+  const now=performance.now();
+  ctx.font='16px system-ui';
+  try{
+    for(let i=0;i<16;i++){
+      const row=Math.floor(i/4),column=i%4;
+      const at=start+[380,720,1080,1350][row]*60000;
+      $('view').selectedIndex=column;
+      aim();
+      dome.position.copy(camera.position);
+      apply(neutral.sample(at,now),now);
+      renderer.render(scene,camera);
+      const x=w*column,y=(h+30)*row;
+      ctx.drawImage(canvas,x,y,w,h);
+      ctx.fillStyle='#102128';
+      ctx.fillRect(x,y+h,w,30);
+      ctx.fillStyle='#f2e3ba';
+      ctx.fillText(format.format(at)+' · '+$('view').options[column].text,x+8,y+h+21);
+    }
+    const link=document.createElement('a');
+    link.download='garden-lighting.png';
+    link.href=table.toDataURL();
+    link.click();
+  }finally{
+    $('view').selectedIndex=index;
+    aim();
+    camera.quaternion.copy(pose);
+  }
+};
+function lock(on){
+  document.querySelectorAll('button,select,input').forEach(el=>el.disabled=on);
+}
+$('bench').onclick=()=>{
+  benchmark={ms:timestamp(),frames:[],warm:90,last:0,phase:0,results:[]};
+  lock(true);
+  baseline(true);
+};
+function end(){
+  benchmark=null;
+  baseline(false);
+  lock(false);
+}
+function abort(){
+  if(benchmark){end();$('result').textContent='ยกเลิกการวัดเมื่อขนาดจอหรือการมองเห็นเปลี่ยน'}
+}
+addEventListener('resize',abort);
+document.addEventListener('visibilitychange',abort);
+function measure(now){
+  const b=benchmark;
+  if(b.warm>0)b.warm--;
+  else b.frames.push(now-b.last);
+  b.last=now;
+  $('result').textContent=(b.phase?'B · บรรยากาศ':'A · แสงคงที่')+' '+b.frames.length+'/300';
+  if(b.frames.length<300)return;
+  const f=b.frames.sort((a,b)=>a-b);
+  const fps=300000/f.reduce((a,v)=>a+v,0);
+  b.results.push({fps,line:fps.toFixed(1)+' FPS · p50/p95/p99/max (ms) '+
+    [149,284,296,299].map(i=>f[i].toFixed(2)).join(' / ')});
+  if(!b.phase){
+    baseline(false);
+    Object.assign(b,{frames:[],warm:90,phase:1});
+  }else{
+    const [a,c]=b.results;
+    $('result').textContent='A '+a.line+'\nB '+c.line+'\nΔ '+(c.fps-a.fps).toFixed(1)+' FPS · '+
+      renderer.domElement.width+' × '+renderer.domElement.height;
+    end();
+  }
+}
+let lastLabel='';
+function render(now){
+  const ms=benchmark?.ms??timestamp();
+  const label=format.format(ms)+' · Asia/Bangkok';
+  if(lastLabel!==label){
+    lastLabel=label;
+    $('status').textContent=label;
+    if(!manual)$('minutes').value=Math.floor(bangkokHour(ms)*60);
+  }
+  if(!benchmark)apply(clock.sample(ms,now),now);
+  else if(benchmark.phase||benchmark.warm===90)
+    apply(neutral.sample(ms,now),now);
+  dome.position.copy(camera.position);
+  renderer.render(scene,camera);
+  if(benchmark)measure(now);
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+</script></html>

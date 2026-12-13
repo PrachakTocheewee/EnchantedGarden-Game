@@ -2,6 +2,7 @@
 // Candidate asset, not a replacement for the original gate scene until QA.
 import {valley,terrainHeight} from './valley-600-layout.mjs';
 import {willowWoodBuffer} from './willow-architecture.mjs';
+import {bindSignatureTreeWind} from './signature-tree-wind.mjs';
 const TAU=2*Math.PI;
 const add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,k)=>a.map(x=>x*k);
 const blend=(a,b,t)=>add(mul(a,1-t),mul(b,t));
@@ -32,8 +33,10 @@ export function sakuraArchitecture({seed=41,height=15,quality='High',lean=1}={})
  push('twig',twig,.013,.003);
  for(let n=0;n<count;n++){
  const f=rng(seed+100003*b+1601*j+173*k+19*n),t=.18+.8*((n*.61803398875+.17)%1),u=t*5,i=Math.floor(u),p=blend(twig[i],twig[i+1],u-i),ang=n*2.399963+f()*.6;
- const radial=.035+f()*.16,offset=[Math.cos(ang)*radial,(f()-.4)*.13,Math.sin(ang)*radial];
- flowers.push({position:mul(add(p,offset),h),radius:.018+f()*.012,azimuth:ang,tilt:.25+f()*1.7,tint:.78+f()*.22,phase:f()*TAU});
+ // Alternate compact spur clusters with gaps and individual flowers.
+ const cluster=n%3,radial=.027+f()*(cluster===0?.16:.09),offset=[Math.cos(ang)*radial,(f()-.4)*.12,Math.sin(ang)*radial];
+ const maturity=f(),radius=(.016+f()*.014)*(maturity<.12?.58:1);
+ flowers.push({position:mul(add(p,offset),h),radius,azimuth:ang,tilt:.18+f()*2.25,tint:.84+f()*.16,phase:f()*TAU,maturity});
  }
  }
  }
@@ -73,7 +76,7 @@ export function signatureSakuraPair(layout=valley,quality='High'){
  return layout.sakura.map((p,i)=>({position:[p.x,terrainHeight(p.x,p.z,layout),p.z],architecture:sakuraArchitecture({seed:p.seed,height:i?14:16,lean:i?1:-1,quality})}));
 }
 export function buildSignatureSakura(T,parent,{layout=valley,quality='High',barkMaterial,blossomMaterial}){
- const pair=signatureSakuraPair(layout,quality),group=new T.Group(),geometries=[];
+ const pair=signatureSakuraPair(layout,quality),group=new T.Group(),geometries=[],winds=[];
  const makeGeometry=(p,index,attrs)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setIndex(new T.BufferAttribute(index,1));for(const [key,arr,size] of attrs)g.setAttribute(key,new T.BufferAttribute(arr,size));g.computeVertexNormals();g.computeBoundingSphere();geometries.push(g);return g;};
  const flower=sakuraBlossomGeometry(quality==='Low'?'far':'near'),fg=makeGeometry(flower.positions,flower.indices,[['color',flower.colors,3]]);
  const q=new T.Quaternion(),e=new T.Euler(),s=new T.Vector3(),p=new T.Vector3(),m=new T.Matrix4(),color=new T.Color();
@@ -81,9 +84,9 @@ export function buildSignatureSakura(T,parent,{layout=valley,quality='High',bark
  const a=tree.architecture,root=new T.Group(),w=willowWoodBuffer(a),wg=makeGeometry(w.positions,new (w.positions.length/3<=65536?Uint16Array:Uint32Array)(w.indices),[['uv',w.uvs,2]]);
  root.position.set(...tree.position);const wood=new T.Mesh(wg,barkMaterial);wood.castShadow=true;wood.receiveShadow=true;root.add(wood);
  const mesh=new T.InstancedMesh(fg,blossomMaterial,a.flowers.length);
- for(let i=0;i<a.flowers.length;i++){const f=a.flowers[i];p.set(...f.position);e.set(f.tilt,f.azimuth,0,'YXZ');q.setFromEuler(e);s.setScalar(f.radius);m.compose(p,q,s);mesh.setMatrixAt(i,m);color.setRGB(f.tint,f.tint*.95,f.tint*.97);mesh.setColorAt(i,color);}
- mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();mesh.castShadow=false;mesh.receiveShadow=true;root.add(mesh);group.add(root);
+ for(let i=0;i<a.flowers.length;i++){const f=a.flowers[i];p.set(...f.position);e.set(f.tilt,f.azimuth,0,'YXZ');q.setFromEuler(e);s.setScalar(f.radius);m.compose(p,q,s);mesh.setMatrixAt(i,m);color.setRGB(f.tint,f.tint*(.88+.12*f.maturity),f.tint*(.91+.09*f.maturity));mesh.setColorAt(i,color);}
+ mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();mesh.castShadow=false;mesh.receiveShadow=true;root.add(mesh);group.add(root);winds.push(bindSignatureTreeWind(T,root,{height:a.height,kind:'sakura'}));
  }
  parent.add(group);
- return {group,pair,dispose(){group.traverse(o=>{if(o.isInstancedMesh)o.dispose?.();});parent.remove(group);for(const g of geometries)g.dispose();}};
+ return {group,pair,updateWind(time,strength=1){for(const wind of winds)wind.update(time,strength);},dispose(){for(const wind of winds)wind.dispose();group.traverse(o=>{if(o.isInstancedMesh)o.dispose?.();});parent.remove(group);for(const g of geometries)g.dispose();}};
 }

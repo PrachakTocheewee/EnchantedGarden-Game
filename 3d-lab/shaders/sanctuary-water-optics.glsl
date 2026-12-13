@@ -8,7 +8,62 @@ float pondR(vec2 p){return length((p-vec2(0,26))/vec2(110,80));}
 float pondD(vec2 p){return 6.*(1.-smooth01((pondR(p)-.18)/.82));}
 float ripple(vec2 p,float t){vec2 a=p-vec2(0,-45);float d=length(a*vec2(.58,1));return .020*exp(-d*.035)*sin(d*2.5-t*5.4);}
 float wave(vec2 p,float t){return .032*sin(dot(p,vec2(.72,.42))+t*1.15+fbm(p*.11)*2.)+.018*sin(dot(p,vec2(-1.31,.93))-t*1.5+fbm(p*.23+13.)*1.5)+.008*sin(dot(p,vec2(2.2,-2.7))+t*2.1)+ripple(p,t);}
-vec3 waterN(vec2 p,float t){float e=.055;float dx=(wave(p+vec2(e,0),t)-wave(p-vec2(e,0),t))/(2.*e),dz=(wave(p+vec2(0,e),t)-wave(p-vec2(0,e),t))/(2.*e);return normalize(vec3(-dx,1.,-dz));}
+// Analytic derivatives preserve the original wave height field, replacing
+// four repeated evaluations of the multi-octave noise per shaded pixel.
+vec3 noise2D(vec2 p){
+ vec2 i=floor(p),s=fract(p),u=s*s*(3.-2.*s),du=6.*s*(1.-s);
+ float a=hash21(i),b=hash21(i+vec2(1,0)),c=hash21(i+vec2(0,1)),d=hash21(i+vec2(1,1));
+ return vec3(mix(mix(a,b,u.x),mix(c,d,u.x),u.y),
+   mix(b-a,d-c,u.y)*du.x,(mix(c,d,u.x)-mix(a,b,u.x))*du.y);
+}
+vec3 fbmD(vec2 p){
+ vec3 a=noise2D(p),b=noise2D(p*2.03+17.),c=noise2D(p*4.17+8.);
+ return .55*a+.28*b*vec3(1.,2.03,2.03)+.12*c*vec3(1.,4.17,4.17);
+}
+// Optional localized koi wake, supplied by the renderer with a fixed pool.
+// Each entry is (world x, world z, heading radians, strength 0..1).
+#ifdef SANCTUARY_KOI_WAKE
+#ifndef SANCTUARY_WAKE_COUNT
+#define SANCTUARY_WAKE_COUNT 4
+#endif
+uniform vec4 uKoiWake[SANCTUARY_WAKE_COUNT];
+vec2 koiWakeGradient(vec2 p,float t){
+ vec2 g=vec2(0.);
+ for(int i=0;i<SANCTUARY_WAKE_COUNT;i++){
+  vec4 w=uKoiWake[i];
+  vec2 forward=vec2(cos(w.z),sin(w.z)),side=vec2(-forward.y,forward.x),q=p-w.xy;
+  float along=-dot(q,forward),across=dot(q,side);
+  if(w.w>0.001&&along>0.&&along<2.4&&abs(across)<1.0){
+   float s=along/2.4,l=across;
+   float env=sin(3.14159265*s);float crossEnv=1.-l*l;
+   float envelope=env*env*crossEnv*crossEnv;
+   float phase=9.*along+3.*l*l-t*5.;
+   float alongD=2.*env*cos(3.14159265*s)*3.14159265/2.4*crossEnv*crossEnv;
+   float crossD=-4.*l*crossEnv*env*env;
+   float da=.009*w.w*(alongD*sin(phase)+envelope*9.*cos(phase));
+   float dc=.009*w.w*(crossD*sin(phase)+envelope*6.*l*cos(phase));
+   g+=-forward*da+side*dc;
+  }
+ }
+ return g;
+}
+#endif
+vec2 waterGradient(vec2 p,float t){
+ vec3 a=fbmD(p*.11),b=fbmD(p*.23+13.);
+ float q1=dot(p,vec2(.72,.42))+t*1.15+a.x*2.;
+ float q2=dot(p,vec2(-1.31,.93))-t*1.5+b.x*1.5;
+ vec2 g=.032*cos(q1)*(vec2(.72,.42)+a.yz*.22)
+       +.018*cos(q2)*(vec2(-1.31,.93)+b.yz*.345)
+       +.008*cos(dot(p,vec2(2.2,-2.7))+t*2.1)*vec2(2.2,-2.7);
+ vec2 q=p-vec2(0,-45);float d=length(q*vec2(.58,1.));
+ float phase=d*2.5-t*5.4;
+ g+=.020*exp(-d*.035)*(2.5*cos(phase)-.035*sin(phase))*q*vec2(.3364,1.)/max(d,.001);
+ #ifdef SANCTUARY_KOI_WAKE
+ g+=koiWakeGradient(p,t);
+ #endif
+ return g;
+}
+vec3 waterN(vec2 p,float t){vec2 g=waterGradient(p,t);return normalize(vec3(-g.x,1.,-g.y));}
 vec3 transmittance(float distanceM){return exp(-vec3(.48,.115,.075)*max(distanceM,0.));}
 float fresnelWater(float cosTheta){return .0204+.9796*pow(1.-sat(cosTheta),5.);}
 float caustic(vec2 p,float t){vec2 q=p*.9+vec2(.13*t,-.09*t);q+=vec2(fbm(p*.18),fbm(p*.17+43.))*2.;float a=sin(q.x*2.3+sin(q.y*1.7+t*.4))+sin(q.y*2.6+sin(q.x*1.5-t*.35));float w=max(.12,fwidth(a));return (1.-smoothstep(.05,.19+w,abs(a)))*(1.-smoothstep(.25,1.2,length(fwidth(p))));}

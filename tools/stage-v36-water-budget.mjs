@@ -4,6 +4,7 @@ import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {patchKoiSwim} from './v36-koi-swim-patch.mjs';
+import {patchCascadeRenderer} from './v36-cascade-patch.mjs';
 const here=dirname(fileURLToPath(import.meta.url));
 const hashes={'water-render-budget.js':'30e0645d069a6d3a9cb59d2133b00977bd9e668a','realistic-water.js':'a1d6f37eba7f73c8a51dc4f9b6199d5f7f5a2b22'};
 const sha=b=>createHash('sha1').update(b).digest('hex');
@@ -16,7 +17,7 @@ export function stageWaterBudget(root,{apply=false}={}){
  if(old.split(anchor).length!==2)throw Error('Expected exactly one Water2 capture anchor');
  // Existing forceCapture is set to dragonActive by update(). Preserve the
  // flag but pass it as morph state, with explicit invalidation still honored.
- const next=patchKoiSwim(old.replace(anchor,'captureBudget.consume(camera.projectionMatrix.elements,camera.matrixWorld.elements,false,forceCapture)'));
+ const next=patchCascadeRenderer(patchKoiSwim(old.replace(anchor,'captureBudget.consume(camera.projectionMatrix.elements,camera.matrixWorld.elements,false,forceCapture)')));
  const budget=readFileSync(resolve(here,'../patches/v36/water-render-budget.js'));
  const backups=Object.values(paths).map(p=>p+'.v36-original');
  if(apply){

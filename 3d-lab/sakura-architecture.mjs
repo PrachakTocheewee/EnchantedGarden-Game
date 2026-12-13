@@ -77,6 +77,30 @@ export function sakuraBlossomGeometry(lod='near'){
  for(let i=0;i<10;i++)face(center,rim[i],rim[(i+1)%10]);
  return {positions:new Float32Array(positions),colors:new Float32Array(colors),indices:new Uint16Array(indices)};
 }
+// Economical blossom silhouette for the distant canopy: 40 triangles.
+export function sakuraCanopyBlossom(){
+ const p=[],c=[],idx=[];
+ const add=(x,y,z,r,g,b)=>{p.push(x,y,z);c.push(r,g,b);return p.length/3-1;};
+ for(let k=0;k<5;k++){
+  const a=k*TAU/5,dx=Math.cos(a),dz=Math.sin(a),sx=-dz,sz=dx;
+  const root=add(dx*.06,.02,dz*.06,1,.43,.58);
+  const middle=add(dx*.56,.07,dz*.56,1,.78,.85);
+  const ring=[[-.35,.54],[-.28,.84],[-.10,.99],[0,.90],[.10,.99],[.28,.84],[.35,.54]].map(([w,r])=>add(dx*r+sx*w,.10+.15*Math.abs(w),dz*r+sz*w,1,.90,.94));
+  const face=(a,b,d)=>{const x=p[b*3]-p[a*3],z=p[b*3+2]-p[a*3+2],u=p[d*3]-p[a*3],v=p[d*3+2]-p[a*3+2];if(z*u-x*v<0)idx.push(a,d,b);else idx.push(a,b,d);};
+  face(root,ring[0],middle);for(let j=0;j<6;j++)face(middle,ring[j],ring[j+1]);face(root,middle,ring[6]);
+ }
+ return {positions:new Float32Array(p),colors:new Float32Array(c),indices:new Uint16Array(idx)};
+}
+// Preserve every flower position. Lowest branches receive the detailed
+// mesh first; static selection avoids per-frame rebuilding of batches.
+export function partitionSakuraFlowers(flowers,{detailBudget=160}={}){
+ if(!Number.isInteger(detailBudget)||detailBudget<0)throw new RangeError('invalid detail budget');
+ const ordered=flowers.map((f,i)=>({f,i})).sort((a,b)=>a.f.position[1]-b.f.position[1]||a.i-b.i);
+ const chosen=new Set(ordered.slice(0,detailBudget).map(x=>x.i));
+ const near=[],canopy=[];for(let i=0;i<flowers.length;i++)(chosen.has(i)?near:canopy).push(flowers[i]);
+ return {near,canopy};
+}
+
 // Cherry bark: horizontal lenticels and subtle fine vertical fissures.
 // Procedural base-color and roughness sample, UV u around trunk, v in metres.
 export function cherryBarkSample(u,v){
@@ -92,14 +116,20 @@ export function signatureSakuraPair(layout=valley,quality='High'){
 export function buildSignatureSakura(T,parent,{layout=valley,quality='High',barkMaterial,blossomMaterial}){
  const pair=signatureSakuraPair(layout,quality),group=new T.Group(),geometries=[],winds=[];
  const makeGeometry=(p,index,attrs)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setIndex(new T.BufferAttribute(index,1));for(const [key,arr,size] of attrs)g.setAttribute(key,new T.BufferAttribute(arr,size));g.computeVertexNormals();g.computeBoundingSphere();geometries.push(g);return g;};
- const flower=sakuraBlossomGeometry(quality==='Low'?'far':'near'),fg=makeGeometry(flower.positions,flower.indices,[['color',flower.colors,3]]);
+ const flower=sakuraBlossomGeometry('near'),simple=sakuraCanopyBlossom();
+ const fg=makeGeometry(flower.positions,flower.indices,[['color',flower.colors,3]]),cg=makeGeometry(simple.positions,simple.indices,[['color',simple.colors,3]]);
  const q=new T.Quaternion(),e=new T.Euler(),s=new T.Vector3(),p=new T.Vector3(),m=new T.Matrix4(),color=new T.Color();
  for(const tree of pair){
  const a=tree.architecture,root=new T.Group(),w=willowWoodBuffer(a),wg=makeGeometry(w.positions,new (w.positions.length/3<=65536?Uint16Array:Uint32Array)(w.indices),[['uv',w.uvs,2]]);
  root.position.set(...tree.position);const wood=new T.Mesh(wg,barkMaterial);wood.castShadow=true;wood.receiveShadow=true;root.add(wood);
- const mesh=new T.InstancedMesh(fg,blossomMaterial,a.flowers.length);
- for(let i=0;i<a.flowers.length;i++){const f=a.flowers[i];p.set(...f.position);e.set(f.tilt,f.azimuth,0,'YXZ');q.setFromEuler(e);s.setScalar(f.radius);m.compose(p,q,s);mesh.setMatrixAt(i,m);color.setRGB(f.tint,f.tint*(.88+.12*f.maturity),f.tint*(.91+.09*f.maturity));mesh.setColorAt(i,color);}
- mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();mesh.castShadow=false;mesh.receiveShadow=true;root.add(mesh);group.add(root);winds.push(bindSignatureTreeWind(T,root,{height:a.height,kind:'sakura'}));
+ const {near,canopy}=partitionSakuraFlowers(a.flowers,{detailBudget:quality==='High'?160:quality==='Medium'?48:0});
+ const batch=(geometry,sites)=>{
+  if(!sites.length)return;
+  const mesh=new T.InstancedMesh(geometry,blossomMaterial,sites.length);
+  for(let i=0;i<sites.length;i++){const f=sites[i];p.set(...f.position);e.set(f.tilt,f.azimuth,0,'YXZ');q.setFromEuler(e);s.setScalar(f.radius);m.compose(p,q,s);mesh.setMatrixAt(i,m);color.setRGB(f.tint,f.tint*(.88+.12*f.maturity),f.tint*(.91+.09*f.maturity));mesh.setColorAt(i,color);}
+  mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();mesh.castShadow=false;mesh.receiveShadow=true;root.add(mesh);
+ };
+ batch(fg,near);batch(cg,canopy);group.add(root);winds.push(bindSignatureTreeWind(T,root,{height:a.height,kind:'sakura'}));
  }
  parent.add(group);
  return {group,pair,updateWind(time,strength=1){for(const wind of winds)wind.update(time,strength);},dispose(){for(const wind of winds)wind.dispose();group.traverse(o=>{if(o.isInstancedMesh)o.dispose?.();});parent.remove(group);for(const g of geometries)g.dispose();}};

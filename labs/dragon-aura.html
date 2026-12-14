@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dragon Aura • Enchanted Garden</title>
+<style>
+body{margin:0;background:#081722;color:#efffff;font:14px system-ui}
+canvas{display:block} header,footer{position:fixed;left:4%;right:4%;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{top:4%}footer{bottom:4%}strong{letter-spacing:.22em;text-shadow:0 1px 4px #000}
+select,button,label,output{background:#081722dc;border:1px solid #8bdac855;color:inherit;border-radius:12px;padding:10px}
+button{cursor:pointer;background:#aaf5d6;color:#103339}input{vertical-align:middle;width:95px;accent-color:#aaf5d6}
+</style>
+<header><strong>GARDEN / AURA LAB</strong>
+<select aria-label="Dragon" id="dragon"></select>
+<select aria-label="Sky" id="sky"><option>Night</option><option>Day</option><option>Eclipse</option></select>
+<select aria-label="Quality" id="quality"><option>Low</option><option selected>Medium</option><option>High</option></select></header>
+<footer><label>Speed <input type="range" id="speed" min="0" max="3" step=".1" value="1"></label>
+<select aria-label="Pose" id="pose"><option>Hover</option><option>Glide</option><option>Roar</option></select>
+<button id="burst">Cast aura</button><output id="stats">Loading Three.js…</output></footer>
+<script type="module">
+import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js'
+// name, tint, airborne motifs, surface response, pulse frequency
+const profiles=[
+ ['Crimson','#ff385e','🌸','❧','✿',2],
+ ['Celestial Flame','#ff7428','🔥','✦','♨',6],
+ ['Yin Yang','#f2edff','●','◐','☯',1.5],
+ ['Azure','#37cfff','💧','○','◎',3],
+ ['Wind','#acf6ca','🍃','〰','∿',4],
+ ['Platinum','#d9edff','✧','✦','✴',7],
+ ['Golden Emperor','#ffb627','◇','♛','۞',1],
+ ['Storm','#937aff','ϟ','⚡','ϟ',9],
+ ['Frost','#98eeff','❄','◇','❅',2.5],
+ ['Abyss','#b456ff','◌','☾','◉',1.1],
+ ['Autumn','#ff823c','🍁','❧','🍂',1.8],
+ ['Jade','#53ff94','✿','•','❀',3.5],
+ ['Solar','#ffe059','☀','✴','✳',1.3],
+ ['Lunar','#68ffea','★','☾','✧',2.2]
+]
+const limits=[96,256,512], tau=Math.PI*2
+function envelope(u){return Math.max(0,Math.min(1,u*5,(1-u)*1.55))}
+function sample(i,p){
+ const u=p.age/p.life, a=p.angle, s=p.side, b=a+u*6*s,
+ c=Math.cos(b), d=Math.sin(b), w=Math.sin(8*u+a), r=p.radius
+ switch(i){
+ case 0:return [r*Math.cos(a)+u*1.4,.6*w-u*u*2,r*Math.sin(a)+u]
+ case 1:return [.3*w*r,2.7*u,.35*c+u*u*1.6]
+ case 2:{const theta=u*tau+p.kind*Math.PI;return [1.4*Math.cos(theta),.7*Math.sin(theta),Math.sin(theta)]}
+ case 3:return [c*(r+u),4*u*(1-u)-2*u*u,d*(r+u)]
+ case 4:return [2*c*r,u*1.4-.5,1.4*d+u*2]
+ case 5:return [r*Math.cos(a)*(1+u),r*Math.sin(a)+u*.25,s*u]
+ case 6:return [Math.cos(a)*1.4,u*2+.2*Math.cos(5*a),Math.sin(a)*1.4]
+ case 7:return [r*c+.16*Math.sin(45*u),1-3*u,r*d+u]
+ case 8:return [r*Math.cos(a)+.24*w,1-3*u,r*Math.sin(a)]
+ case 9:return [2*c*(1-u),w*.5,2*d*(1-u)]
+ case 10:return [3*u-1+.6*w,1-2.9*u,.8*d*r]
+ case 11:return [r*c,.45*Math.sin(13*u+a)+u,r*Math.sin(a)]
+ case 12:return [Math.cos(a)*u*3,1.6-2*u,Math.sin(a)*u*3]
+ case 13:return [s*(.8+u)+.35*w,1+.6*Math.sin(a+u*4),a*.6-1.8+u]
+ }
+}
+function field(random=Math.random){
+ let particles=[],credit=0
+ return function step(dt,id,origin,speed,pose,tier,power){
+  const cap=limits[tier]
+  particles=particles.filter(p=>(p.age+=dt)<p.life).slice(-cap)
+  credit+=dt*cap*.34*power*(.55+speed*.2+pose*.45)
+  while(credit>=1){
+   credit--
+   if(particles.length>=cap)continue
+   const side=random()<.5?-1:1
+   particles.push({id,age:0,life:(1+random()*1.7)/(id===7?3:1),
+    angle:random()*tau,side,radius:.55+random(),kind:id===2?particles.length%2:random()<.5?0:1,
+    x:origin.x+side*pose*.8,y:origin.y+.3*pose,z:origin.z,drift:speed*.15})
+  }
+  return particles
+ }
+}
+const el=id=>document.getElementById(id)
+profiles.forEach(([name])=>el('dragon').add(new Option(name)))
+const renderer=new T.WebGLRenderer({antialias:true}), scene=new T.Scene()
+document.body.append(renderer.domElement)
+const camera=new T.PerspectiveCamera(42,1,.1,70)
+camera.position.set(5,3.8,8)
+camera.lookAt(0,1.6,0)
+function resize(){
+ camera.aspect=innerWidth/innerHeight
+ camera.updateProjectionMatrix()
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.75))
+ renderer.setSize(innerWidth,innerHeight)
+}
+resize()
+window.onresize=resize
+const fill=new T.HemisphereLight(0xe6faff,0x596282), sun=new T.DirectionalLight(0xffedd0,2)
+sun.position.set(-4,7,3)
+const aura=new T.PointLight(0xffffff,8,7)
+scene.add(fill,sun,aura)
+function mesh(parent,geo,color,x,y,z){
+ const m=new T.Mesh(geo,new T.MeshStandardMaterial({color,roughness:.52}))
+ m.position.set(x,y,z)
+ parent.add(m)
+ return m
+}
+const lake=mesh(scene,new T.PlaneGeometry(60,60,160,160),0x175063,0,0,0)
+lake.rotation.x=-Math.PI/2
+lake.material.roughness=.23
+const vertices=lake.geometry.attributes.position
+for(let i=0;i<vertices.count;i++)vertices.setZ(i,.018*Math.sin(vertices.getX(i)*4+vertices.getY(i)*3))
+lake.geometry.computeVertexNormals()
+for(let i=0;i<32;i++){
+ const x=Math.cos(i*2.4)*(5+i%4), z=Math.sin(i*2.4)*(5+i%4)
+ if(z>1&&x>-3)continue
+ mesh(scene,new T.DodecahedronGeometry(1),0x354b54,x,-.2,z).scale.set(1.4,.6+i%3*.25,1)
+ mesh(scene,new T.ConeGeometry(.83,2+i%4,7),0x165149,x,1.4+i%4*.5,z)
+}
+// Articulated stand-in. Replace root.position and wing extension with model transforms.
+const root=new T.Group(), wings=[]
+scene.add(root)
+function scalePart(x,y,z,r){
+ const m=mesh(root,new T.IcosahedronGeometry(r,1),0x49708a,x,y,z)
+ m.scale.z=1.35
+ return m
+}
+scalePart(0,0,0,.52)
+scalePart(0,.36,.81,.39)
+scalePart(0,.27,1.16,.23)
+const tail=[]
+for(let i=0;i<10;i++)tail.push(scalePart(0,0,-.48-i*.22,.31-i*.026))
+for(const side of [-1,1]){
+ mesh(root,new T.ConeGeometry(.105,.55,6),0xffdfad,side*.21,.78,.66).rotation.x=-.6
+ mesh(root,new T.SphereGeometry(.065),0xffeeaa,side*.265,.46,1.1).material.emissive.set(0xffaf35)
+ const shape=new T.Shape()
+ shape.moveTo(0,0)
+ for(const [x,y] of [[.8,.9],[2,1.14],[1.66,.51],[1.5,-.15],[.94,.17],[.65,-.22],[0,0]])shape.lineTo(x*side,y)
+ const wing=mesh(root,new T.ShapeGeometry(shape),0x709db1,side*.23,.1,0)
+ wing.material.side=T.DoubleSide
+ wing.rotation.x=-.55
+ wings.push(wing)
+}
+const plane=new T.PlaneGeometry(), dummy=new T.Object3D()
+function batch(){
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=128
+ const map=new T.CanvasTexture(canvas)
+ map.colorSpace=T.SRGBColorSpace
+ const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide})
+ const m=new T.InstancedMesh(plane,mat,513)
+ m.frustumCulled=false
+ m.count=0
+ scene.add(m)
+ return m
+}
+const batches=[batch(),batch(),batch(),batch()]
+function paint(m,glyph,color,haze){
+ const texture=m.material.map, ctx=texture.image.getContext('2d')
+ ctx.clearRect(0,0,128,128)
+ const g=ctx.createRadialGradient(64,64,0,64,64,64)
+ g.addColorStop(0,color+(haze?'aa':'66'))
+ g.addColorStop(1,color+'00')
+ ctx.fillStyle=g
+ ctx.fillRect(0,0,128,128)
+ if(glyph){
+  ctx.fillStyle=color
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.font='84px "Segoe UI Symbol",sans-serif'
+  ctx.fillText(glyph,64,65,110)
+ }
+ texture.needsUpdate=true
+}
+function stamp(m,x,y,z,width,height,angle,flat=false){
+ dummy.position.set(x,y,z)
+ if(flat)dummy.rotation.set(-Math.PI/2,0,0)
+ else dummy.quaternion.copy(camera.quaternion)
+ dummy.rotateZ(angle)
+ dummy.scale.set(width,height,1)
+ dummy.updateMatrix()
+ m.setMatrixAt(m.count++,dummy.matrix)
+}
+let emit,cast=0,time=0,phase=0
+function reset(){
+ const i=el('dragon').selectedIndex, [,color,a,b,surface]=profiles[i]
+ emit=field()
+ paint(batches[0],a,color,false)
+ paint(batches[1],b,i===2?'#101022':i===13?'#b79cff':'#fff8df',false)
+ paint(batches[2],surface,color,false)
+ paint(batches[3],'',color,true)
+ aura.color.set(color)
+ cast=0
+}
+el('dragon').onchange=reset
+el('burst').onclick=()=>{cast=0}
+reset()
+const clock=new T.Clock()
+function frame(){
+ const dt=Math.min(.05,clock.getDelta()), speed=Number(el('speed').value)
+ const id=el('dragon').selectedIndex, sky=el('sky').selectedIndex
+ const tier=el('quality').selectedIndex, pose=el('pose').selectedIndex
+ time+=dt
+ phase+=dt*speed
+ cast=(cast+dt)%5
+ const power=envelope(cast/4.6), flap=Math.sin(time*(3+speed))
+ const stretch=pose===2?1:pose===1?.25:.47+.22*flap
+ root.position.set(1.55*Math.sin(phase),1.6+.15*flap+.35*stretch,.8*Math.cos(phase))
+ root.rotation.y=.45*Math.cos(phase)
+ root.rotation.x=pose===2?-.28:pose===1?.15:0
+ wings.forEach((m,i)=>m.rotation.z=(i?1:-1)*(stretch-.55))
+ tail.forEach((m,i)=>m.position.x=.055*i*Math.sin(time*2-i*.45))
+ scene.background=new T.Color([0x11213e,0x91cce0,0x442452][sky])
+ fill.intensity=[.95,2.1,.65][sky]
+ sun.intensity=[.6,2.5,.38][sky]
+ const pulse=Math.sin(time*profiles[id][5])
+ aura.position.copy(root.position)
+ aura.position.y-=.58
+ aura.intensity=power*[8,14,11][sky]*(.95+.2*stretch+.1*speed+.2*pulse)*(id===7&&pulse>.8?2:1)
+ for(const m of batches)m.count=0
+ const velocity=speed*Math.hypot(1.55*Math.cos(phase),.8*Math.sin(phase))
+ const points=emit(dt,id,root.position,velocity,stretch,tier,power)
+ for(const p of points){
+  const [dx,dy,dz]=sample(id,p), u=p.age/p.life
+  const x=p.x+dx,y=p.y+dy,z=p.z+dz+p.age*p.drift
+  const size=envelope(u)*(.12+.12*p.radius)
+  if(y>.04){
+   const mist=(id===9||id===8||id===3)&&p.kind===1
+   const curtain=id===13&&p.kind===1
+   stamp(mist||curtain?batches[3]:batches[p.kind],x,y,z,size*(mist?3:1),
+     size*(curtain?6:mist?3:id===7?2:1),curtain?0:p.angle+u*p.side*4)
+  }
+  if((y<.38||p.angle<.32)&&batches[2].count<limits[tier]/4){
+   const radius=size*(id===3?6:2)
+   stamp(batches[2],x,.035,z,radius,radius,p.angle+u,true)
+  }
+ }
+ // Soft projected light on the lake supplements the moving specular highlight.
+ if(power>0)stamp(batches[3],root.position.x,.03,root.position.z,3*power,4*power,0,true)
+ batches[3].material.opacity=id===13?.24:.16
+ batches[2].material.opacity=.42
+ for(const m of batches)m.instanceMatrix.needsUpdate=true
+ el('stats').textContent=points.length+' / '+limits[tier]+' particles'
+ renderer.render(scene,camera)
+}
+renderer.setAnimationLoop(frame)
+</script></html>

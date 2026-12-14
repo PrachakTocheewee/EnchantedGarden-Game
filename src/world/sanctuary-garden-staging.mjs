@@ -1,6 +1,5 @@
-// Renderer-facing composition seam for the approved sanctuary modules.
-// This file deliberately owns no tree, petal, cliff, shore or water geometry.
-// The integration branch supplies those builders; callers inject them here.
+// Renderer-facing composition seam for approved sanctuary environment modules.
+// Geometry, animation and materials remain owned by the injected feature builders.
 const REQUIRED = ['sakura','willow','petals','cliffs','bank'];
 
 function assertPoint(point,label){
@@ -19,25 +18,41 @@ function attach(scene,handle,label){
   if(object){ if(typeof scene.add!=='function') throw new TypeError('scene.add required'); scene.add(object); }
   return {handle,object};
 }
+function rollback(scene,mounted){
+  for(let i=mounted.length-1;i>=0;i--){
+    const {handle,object}=mounted[i];
+    if(object && typeof scene.remove==='function') scene.remove(object);
+    if(typeof handle.dispose==='function') handle.dispose();
+  }
+  mounted.length=0;
+}
 
-// builders are thin calls into the existing sakura/willow/petal/cliff/bank
-// modules. Each builder returns {group|mesh|object, update?, dispose?}.
+// Builders are adapters to existing sakura, willow, petal, cliff and bank modules.
+// Signature: builder(placementOrOptions, sharedContext) -> {object|group|mesh, update?, dispose?}.
 export function createSanctuaryGardenStaging({
   scene, builders, placements, materials, layout, quality='High',
-  isPlacementClear, onDiagnostic=()=>{}
+  isPlacementClear, onDiagnostic=()=>{}, wind={x:1,z:0,strength:0},
+  dayPhase=0
 }={}){
   if(!scene || !builders || !placements || !materials || !layout)
     throw new TypeError('scene, builders, placements, materials and layout are required');
   for(const key of REQUIRED) if(typeof builders[key]!=='function')
     throw new TypeError('missing existing '+key+' builder');
   if(!['Low','Medium','High'].includes(quality)) throw new RangeError('unknown quality tier');
-  const {sakura=[],willow=[]}=placements;
-  const accepted=[];
-  for(let i=0;i<sakura.length;i++) { const p=sakura[i]; assertClear(p.position,p.rootRadius,isPlacementClear,'sakura['+i+']'); accepted.push(['sakura',p]); }
-  for(let i=0;i<willow.length;i++) { const p=willow[i]; assertClear(p.position,p.rootRadius,isPlacementClear,'willow['+i+']'); accepted.push(['willow',p]); }
+  if(!wind || ![wind.x,wind.z,wind.strength].every(Number.isFinite) || !Number.isFinite(dayPhase))
+    throw new TypeError('finite shared wind and dayPhase are required');
 
-  const mounted=[];
-  const context={scene,layout,materials,quality};
+  const sakura=placements.sakura ?? [], willow=placements.willow ?? [];
+  const accepted=[];
+  for(let i=0;i<sakura.length;i++){const p=sakura[i];assertClear(p.position,p.rootRadius,isPlacementClear,'sakura['+i+']');accepted.push({kind:'sakura',placement:p});}
+  for(let i=0;i<willow.length;i++){const p=willow[i];assertClear(p.position,p.rootRadius,isPlacementClear,'willow['+i+']');accepted.push({kind:'willow',placement:p});}
+
+  const mounted=[], clock={elapsed:0,frame:0};
+  const context={scene,layout,materials,quality,placements,protectedPlacements:accepted,
+    // One shared wind/time contract prevents sakura, willow and petals drifting out of phase.
+    environment:{wind:{x:wind.x,z:wind.z,strength:wind.strength},dayPhase},
+    clock
+  };
   const invoke=(name,args)=>{
     const handle=builders[name](...args,context);
     mounted.push(attach(scene,handle,name));
@@ -46,31 +61,24 @@ export function createSanctuaryGardenStaging({
   };
   try{
     const trees=[];
-    for(const [kind,p] of accepted) trees.push(invoke(kind,[p]));
-    const petals=invoke('petals',[{sakura:trees.filter((_,i)=>accepted[i][0]==='sakura'),layout,quality}]);
-    const cliffs=invoke('cliffs',[{layout,quality}]);
-    const bank=invoke('bank',[{layout,quality,protectedPlacements:accepted}]);
+    for(const item of accepted) trees.push(invoke(item.kind,[item.placement]));
+    const petals=invoke('petals',[{sakura:trees.filter((_,i)=>accepted[i].kind==='sakura'),layout,quality,anchors:sakura.map(p=>p.position)}]);
+    const cliffs=invoke('cliffs',[{layout,quality,protectedPlacements:accepted}]);
+    const bank=invoke('bank',[{layout,quality,protectedPlacements:accepted,cliffHandle:cliffs}]);
     return {
       update(dt,environment={}){
         if(!Number.isFinite(dt)||dt<0) throw new RangeError('invalid frame delta');
-        for(const item of mounted) if(typeof item.handle.update==='function') item.handle.update(dt,environment);
+        const nextWind=environment.wind ?? context.environment.wind;
+        const nextDay=environment.dayPhase ?? context.environment.dayPhase;
+        if(!nextWind || ![nextWind.x,nextWind.z,nextWind.strength].every(Number.isFinite) || !Number.isFinite(nextDay))
+          throw new TypeError('invalid shared environment frame');
+        clock.elapsed+=dt; clock.frame++;
+        context.environment={...environment,wind:{x:nextWind.x,z:nextWind.z,strength:nextWind.strength},dayPhase:nextDay};
+        for(const item of mounted) if(typeof item.handle.update==='function')
+          item.handle.update(dt,context.environment,clock);
       },
-      dispose(){
-        for(let i=mounted.length-1;i>=0;i--){
-          const {handle,object}=mounted[i];
-          if(object && typeof scene.remove==='function') scene.remove(object);
-          if(typeof handle.dispose==='function') handle.dispose();
-        }
-        mounted.length=0;
-      },
-      diagnostics:{treeCount:trees.length,petals:!!petals,cliffs:!!cliffs,bank:!!bank,quality}
+      dispose(){rollback(scene,mounted);},
+      diagnostics:{treeCount:trees.length,petals:!!petals,cliffs:!!cliffs,bank:!!bank,quality,sharedEnvironment:true}
     };
-  }catch(error){
-    for(let i=mounted.length-1;i>=0;i--){
-      const {handle,object}=mounted[i];
-      if(object && typeof scene.remove==='function') scene.remove(object);
-      if(typeof handle.dispose==='function') handle.dispose();
-    }
-    throw error;
-  }
+  }catch(error){rollback(scene,mounted);throw error;}
 }

@@ -6,8 +6,8 @@
  */
 const REQUIRED = Object.freeze({
   koiSwim: ['update', 'fish'], koiMicrodetail: ['apply'],
-  betta: ['update', 'dispose'], fauna: ['update'],
-  waterfall: ['update', 'dispose'], waterOptics: ['attach', 'detach'],
+  betta: ['update', 'dispose'], fauna: ['update'], waterfall: ['update', 'dispose'],
+  waterOptics: ['attach', 'detach'],
 });
 function assertSystem(name, value) {
   const missing = REQUIRED[name].filter((key) => value?.[key] == null ||
@@ -35,7 +35,13 @@ export function createWaterCreaturesRendererBridge({
   }
   if (!Array.isArray(waterMaterials)) throw new TypeError('waterMaterials must be an array');
   let disposed = false, lastTime = -Infinity;
-  const koiHandles = [], faunaHandles = [];
+  // Keep one slot per source instance. Filtering null bind results would shift
+  // indices and attach a later fish/animal's pose to the wrong render handle.
+  const koiHandles = systems.koiSwim.fish.map((fish) =>
+    binders.bindKoi(fish, { worldScale: scale }) ?? null);
+  const initialFauna = systems.fauna.update(0);
+  const faunaHandles = initialFauna.map((pose, index) =>
+    binders.bindFauna(pose, index, { worldScale: scale }) ?? null);
   // Apply microdetail only after verifying the source UV convention.
   // Preserve pigment, vertex colours and pre-existing material maps.
   for (const entry of waterMaterials) {
@@ -46,15 +52,6 @@ export function createWaterCreaturesRendererBridge({
     binders.bindWaterMaterials(entry.material, entry.kind, {
       applied, uvVerified, expectedUV, worldScale: scale, units: 'metres',
     });
-  }
-  for (const fish of systems.koiSwim.fish) {
-    const handle = binders.bindKoi(fish, { worldScale: scale });
-    if (handle) koiHandles.push(handle);
-  }
-  const initialFauna = systems.fauna.update(0);
-  for (let i = 0; i < initialFauna.length; i++) {
-    const handle = binders.bindFauna(initialFauna[i], i, { worldScale: scale });
-    if (handle) faunaHandles.push(handle);
   }
   systems.waterOptics.attach({ ...waterContext, worldScale: scale, depthUnits: 'metres',
     opticsSource: '3d-lab/shaders/sanctuary-water-optics.glsl' });

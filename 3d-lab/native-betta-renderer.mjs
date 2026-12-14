@@ -38,15 +38,18 @@ export function buildNativeBettas(T,parent,anchors,{textureSize=128,onSelect=nul
  }
  try{
   for(let i=0;i<anchors.length;i++){
-   const anchor=anchors[i],profile=anchor.profile??nativeBettaProfiles[i],maps=atlasTextures(T,profile,textureSize),material=new T.MeshStandardMaterial({map:maps.map,bumpMap:maps.bumpMap,roughnessMap:maps.roughnessMap,vertexColors:true,side:T.DoubleSide,roughness:.82,metalness:.035,bumpScale:profile.bodyLength*.002});
-   material.onBeforeCompile=shader=>{
-    shader.uniforms.uBettaTime=clock;
-    shader.vertexShader='attribute vec4 aBettaWave;uniform float uBettaTime;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat t=aBettaWave.x,v=aBettaWave.y,ph=aBettaWave.z,L=aBettaWave.w;transformed.z+=L*(.065*pow(t,1.6)*sin(6.283*(2.1*uBettaTime-.72*t)+ph)+.041*v*v*sin(6.283*(2.7*uBettaTime-.85*v)+ph));');
-   };
-   material.customProgramCacheKey=()=> 'native-betta-wave-v2';
-   const mesh=new T.Mesh(geometry(T,profile,i*1.618),material);mesh.name=profile.name;mesh.castShadow=true;mesh.receiveShadow=true;
-   mesh.userData={kind:'betta',species:'Betta splendens',profileId:profile.id,sex:profile.sex,onSelect:()=>onSelect?.(profile,anchor)};
-   group.add(mesh);fish.push({anchor,mesh,material,textures:maps.textures,pose:{}});
+   const anchor=anchors[i],profile=anchor.profile??nativeBettaProfiles[i],maps=atlasTextures(T,profile,textureSize);let material,mesh;
+   try{
+    material=new T.MeshStandardMaterial({map:maps.map,bumpMap:maps.bumpMap,roughnessMap:maps.roughnessMap,vertexColors:true,side:T.DoubleSide,roughness:.82,metalness:.035,bumpScale:profile.bodyLength*.002});
+    material.onBeforeCompile=shader=>{
+     shader.uniforms.uBettaTime=clock;
+     shader.vertexShader='attribute vec4 aBettaWave;uniform float uBettaTime;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat t=aBettaWave.x,v=aBettaWave.y,ph=aBettaWave.z,L=aBettaWave.w;transformed.z+=L*(.065*pow(t,1.6)*sin(6.283*(2.1*uBettaTime-.72*t)+ph)+.041*v*v*sin(6.283*(2.7*uBettaTime-.85*v)+ph));');
+    };
+    material.customProgramCacheKey=()=> 'native-betta-wave-v2';
+    mesh=new T.Mesh(geometry(T,profile,i*1.618),material);mesh.name=profile.name;mesh.castShadow=true;mesh.receiveShadow=true;
+    mesh.userData={kind:'betta',species:'Betta splendens',profileId:profile.id,sex:profile.sex,onSelect:()=>onSelect?.(profile,anchor)};
+    group.add(mesh);fish.push({anchor,mesh,material,textures:maps.textures,pose:{}});
+   }catch(e){material?.dispose();for(const t of maps.textures)t.dispose();throw e;}
   }
   parent.add(group);
  }catch(e){dispose();throw e;}

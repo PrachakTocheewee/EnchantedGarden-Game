@@ -21,7 +21,7 @@ export function patchV36Bettas(s){
  s=once(s,'let aquaticPlants=null,forestEcology=null;','let aquaticPlants=null,forestEcology=null,nativeBettas=null;');
  s=once(s,'function dispose(){if(!world)return;aquaticPlants=null;','function dispose(){if(!world)return;nativeBettas?.dispose();nativeBettas=null;aquaticPlants=null;');
  s=once(s,"function build(){reviewEvidence.reset();","function build(){reviewEvidence.reset();view.dataset.bettaCount='0';");
- const add="if(real){try{const anchors=nativeBettaAnchors({pond:{x:p[0],z:p[1],rx:p[2],rz:p[3],level:WATER_LEVEL},depthAt:(x,z)=>pondDepth(x,z,p),flowAt:(x,z)=>inHeadwater(x,z,p,.55)?1:0,clearanceAt:(x,z)=>pathClear(x,z)});nativeBettas=buildNativeBettas(T,world,anchors);view.dataset.bettaCount=String(nativeBettas.count);}catch(error){view.dataset.bettaCount='0';console.warn('Betta habitat fallback',error);}wildlife=buildWoodlandLife(world,p,quality);";
+ const add="if(real){try{const anchors=nativeBettaAnchors({pond:{x:p[0],z:p[1],rx:p[2],rz:p[3],level:WATER_LEVEL},depthAt:(x,z)=>pondDepth(x,z,p),flowAt:(x,z)=>inHeadwater(x,z,p,.55)?1:0,clearanceAt:(x,z)=>pathClear(x,z)});nativeBettas=buildNativeBettas(T,world,anchors,{quality});view.dataset.bettaCount=String(nativeBettas.count);}catch(error){view.dataset.bettaCount='0';console.warn('Betta habitat fallback',error);}wildlife=buildWoodlandLife(world,p,quality);";
  s=once(s,'if(real){wildlife=buildWoodlandLife(world,p,quality);',add);
  return once(s,'function updateMotion(){setGardenWindTime(elapsed);','function updateMotion(){nativeBettas?.update(elapsed);setGardenWindTime(elapsed);');
 }

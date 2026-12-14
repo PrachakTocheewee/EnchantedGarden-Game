@@ -55,3 +55,24 @@ test('dispose is idempotent and releases only explicitly-owned renderer handles'
   assert.equal(f.calls.filter((x) => x[0] === 'optics-detach').length, 1);
   assert.equal(f.calls.filter((x) => x[0] === 'betta-dispose').length, 1);
 });
+
+test('preserves source indices when a renderer binder declines an instance', () => {
+  const f = fixture(), seen = [];
+  f.binders.bindKoi = (fish) => fish.id === 'k1' ? null : ({
+    update: (pose) => seen.push(['koi', fish.id, pose.x]),
+  });
+  f.binders.bindFauna = (pose, index) => index === 0 ? null : ({
+    update: (next) => seen.push(['fauna', pose.species, next.x]),
+  });
+  // Two source objects make an index shift observable.
+  f.systems.koiSwim.fish.push({ id: 'k2', x: 5, y: -1, z: 2, heading: 0, owned: true });
+  const originalFauna = f.systems.fauna.update;
+  f.systems.fauna.update = (t) => t === 0
+    ? [{ x: 1, y: 0, z: 1, species: 'frog' }, { x: 7, y: 0, z: 8, species: 'turtle' }]
+    : [{ x: 2, y: 0, z: 2, species: 'frog' }, { x: 9, y: 0, z: 10, species: 'turtle' }];
+  const bridge = createWaterCreaturesRendererBridge(f);
+  bridge.update({ deltaSeconds: 1 / 60, elapsedSeconds: 1 });
+  assert.deepEqual(seen, [['koi', 'k2', 5], ['fauna', 'turtle', 9]]);
+  bridge.dispose();
+  f.systems.fauna.update = originalFauna;
+});

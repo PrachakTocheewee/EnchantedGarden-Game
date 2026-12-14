@@ -6,8 +6,8 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 const here=dirname(fileURLToPath(import.meta.url));
 const sha=b=>createHash('sha1').update(b).digest('hex');
-const stages=['stage-v36-pond.mjs','stage-v36-plant-geometry.mjs','stage-v36-water-budget.mjs','stage-v36-navigation-budget.mjs','stage-v36-plant-wind.mjs','stage-v36-bank-vegetation.mjs','stage-v36-shore-stones.mjs'];
-const changed=['pond-plant-profile.js','natural-light-profile.js','pond-plants.js','native-pond-plant-detail.mjs','water-render-budget.js','realistic-water.js','garden.js','garden-navigation.js','plant-wind-three.js','natural.js','realistic-botany.js','weathered-stones.js'];
+const stages=['stage-v36-pond.mjs','stage-v36-plant-geometry.mjs','stage-v36-water-budget.mjs','stage-v36-navigation-budget.mjs','stage-v36-plant-wind.mjs','stage-v36-bank-vegetation.mjs','stage-v36-shore-stones.mjs','stage-v36-water-optics.mjs'];
+const changed=['pond-plant-profile.js','natural-light-profile.js','pond-plants.js','native-pond-plant-detail.mjs','water-render-budget.js','realistic-water.js','garden.js','garden-navigation.js','plant-wind-three.js','natural.js','realistic-botany.js','weathered-stones.js','koi-wake.mjs'];
 const nested=(a,b)=>a===b||b.startsWith(a+sep);
 function run(args){const r=spawnSync(process.execPath,args,{encoding:'utf8',maxBuffer:4*1024*1024});if(r.error||r.status!==0)throw Error((r.error?.message||'Node exited '+r.status)+'\n'+r.stdout+'\n'+r.stderr);return r.stdout;}
 export function stageCombined(source,destination,{manifest,allowIncomplete=false}={}){

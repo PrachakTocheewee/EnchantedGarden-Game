@@ -1,6 +1,7 @@
 import {nativeBettaPose,nativeBettaProfiles} from './native-betta-habitat.mjs';
 import {bettaAnatomy,smoothBettaSeam} from './betta-anatomy.mjs';
 import {fishTexturePixels} from './betta-materials.mjs';
+import {markAnimal,reactionPulse} from './animal-reaction.js';
 function atlasTextures(T,profile,size){
  const body=fishTexturePixels(profile,'skin',size),fin=fishTexturePixels(profile,'fin',size),textures=[];
  const make=(field,colorSpace)=>{
@@ -47,7 +48,7 @@ export function buildNativeBettas(T,parent,anchors,{textureSize=128,onSelect=nul
     };
     material.customProgramCacheKey=()=> 'native-betta-wave-v2';
     mesh=new T.Mesh(geometry(T,profile,i*1.618),material);mesh.name=profile.name;mesh.castShadow=true;mesh.receiveShadow=true;
-    mesh.userData={kind:'betta',species:'Betta splendens',profileId:profile.id,sex:profile.sex,onSelect:()=>onSelect?.(profile,anchor)};
+    mesh.userData={kind:'betta',species:'Betta splendens',profileId:profile.id,sex:profile.sex,onSelect:()=>onSelect?.(profile,anchor)};markAnimal(mesh,'betta',profile.name+' · '+profile.sex);
     group.add(mesh);fish.push({anchor,mesh,material,textures:maps.textures,pose:{}});
    }catch(e){material?.dispose();for(const t of maps.textures)t.dispose();throw e;}
   }
@@ -55,7 +56,7 @@ export function buildNativeBettas(T,parent,anchors,{textureSize=128,onSelect=nul
  }catch(e){dispose();throw e;}
  function update(seconds){
   if(disposed)return;clock.value=seconds;
-  for(const f of fish){const p=nativeBettaPose(f.anchor,seconds,f.pose);f.mesh.position.set(p.x,p.y,p.z);f.mesh.rotation.y=p.heading;}
+  for(const f of fish){const pulse=reactionPulse(f.mesh,seconds),p=nativeBettaPose(f.anchor,seconds+pulse*1.8,f.pose);f.mesh.position.set(p.x,p.y+pulse*.03,p.z);f.mesh.rotation.y=p.heading+pulse*.22;}
  }
  update(0);return {count:fish.length,group,update,dispose};
 }

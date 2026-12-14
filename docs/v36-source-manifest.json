@@ -1,0 +1,574 @@
+{
+  "deploymentId": "dpl_2XrRgxn2dbfNaQ8cPuVfh8DHmdY8",
+  "sourceRoot": "src/",
+  "files": [
+    {
+      "path": ".vercelignore",
+      "sha1": "54dff03a7c410c55fd9e76aaa5f38c3ac611dc64"
+    },
+    {
+      "path": "3d-lab/APPROVED-MODELS.md",
+      "sha1": "c655cdda67e1c05b1fd79ea0d5d7b81b8259e51b"
+    },
+    {
+      "path": "3d-lab/DESIGN-NOTES.md",
+      "sha1": "79f5a8b8c97c7b1e11fe9c7667fa887245f0e19a"
+    },
+    {
+      "path": "3d-lab/animal-reaction.js",
+      "sha1": "242bbc72716d14ef4579bb793fae003d62a30879"
+    },
+    {
+      "path": "3d-lab/animation-review.mjs",
+      "sha1": "86fbbc2998493e8dd32046c483fbe89f781eee9b"
+    },
+    {
+      "path": "3d-lab/approved-models.js",
+      "sha1": "d7f9fcd8c1ea19fb41946c1416f407417eed4258"
+    },
+    {
+      "path": "3d-lab/bangkok-sky.js",
+      "sha1": "51db718011ebdde71e1e48b180797b341ef23ffd"
+    },
+    {
+      "path": "3d-lab/bird-model.mjs",
+      "sha1": "19a22da17fec658360c65db22f15cf26e3f1c205"
+    },
+    {
+      "path": "3d-lab/braided-cascade-profile.js",
+      "sha1": "45569f7fba78b27008ee741a7ac88e9e7a4b9797"
+    },
+    {
+      "path": "3d-lab/branch-frame.mjs",
+      "sha1": "0a6cfab90007835490b0c60756b512a70af40f1c"
+    },
+    {
+      "path": "3d-lab/bridge-design.js",
+      "sha1": "da8d68e13e2b0c47b55c429aa45401e6d7dcaa6b"
+    },
+    {
+      "path": "3d-lab/bundle-assets.mjs",
+      "sha1": "fd05d9923d4075b36bb2b0cc1543529618fabfcd"
+    },
+    {
+      "path": "3d-lab/cascade-cliff.js",
+      "sha1": "18037b5ec3a4b815fb8550a93b78a2a2e92d96cd"
+    },
+    {
+      "path": "3d-lab/cascade-impact.mjs",
+      "sha1": "950650d12fe38ccf4184ada7f1d2e58592ec370d"
+    },
+    {
+      "path": "3d-lab/cascade-profile.js",
+      "sha1": "e11bf90d05ab28ab2671653974d006d323878548"
+    },
+    {
+      "path": "3d-lab/celestial-effect-state.js",
+      "sha1": "bc4eaef7d6e12deb75616bad438a03e418f70a7f"
+    },
+    {
+      "path": "3d-lab/constellation-catalog.js",
+      "sha1": "991293750f329f24f18f27b430615d5b24a9d679"
+    },
+    {
+      "path": "3d-lab/constellation-layer.js",
+      "sha1": "0d0cb3eb8928d43870347eb4616fce193e6245f7"
+    },
+    {
+      "path": "3d-lab/constellation-positions.js",
+      "sha1": "fdd443c946a63a0b2f49ece380db7180517bf6da"
+    },
+    {
+      "path": "3d-lab/curved-tree-wood.js",
+      "sha1": "b79e78887c2a48901f7b9f07a2d881c7bbc8e212"
+    },
+    {
+      "path": "3d-lab/dandelion-drift.js",
+      "sha1": "4b633bc3af3e7c7e9ae63d29de223732af3d226d"
+    },
+    {
+      "path": "3d-lab/dandelion-flight.js",
+      "sha1": "e5a275ec72d6d1b0cc5040977802af91ce054814"
+    },
+    {
+      "path": "3d-lab/dragon-appendages.js",
+      "sha1": "f142f4e805d9f5ea0bf37b58d3c42d9880d14617"
+    },
+    {
+      "path": "3d-lab/dragon-art-profile.js",
+      "sha1": "36a436075d746a4f020476bafdcc02f1c8075b16"
+    },
+    {
+      "path": "3d-lab/dragon-features.js",
+      "sha1": "ce3a1ff2f07274ebc40698d8d879e2c1ddfba8f5"
+    },
+    {
+      "path": "3d-lab/dragon-gate.mjs",
+      "sha1": "fe6c2ab209edab1a8457a4982df2deac038ee039"
+    },
+    {
+      "path": "3d-lab/dragon-morph.js",
+      "sha1": "e48a8375cdc5ffcc55afd2b66091fce57f1d281d"
+    },
+    {
+      "path": "3d-lab/dragon-plume.js",
+      "sha1": "ce776c20313920c56c946b757032b11d48b5eff8"
+    },
+    {
+      "path": "3d-lab/embedded-experience.js",
+      "sha1": "539294f8d0d6f3ec8b77ad7c329854b705484554"
+    },
+    {
+      "path": "3d-lab/entrance-loading.js",
+      "sha1": "e072dc2c8ff06f1997a33b59825d699672c68ee7"
+    },
+    {
+      "path": "3d-lab/entrance-state.mjs",
+      "sha1": "b26f333de5cf35de68dea636193b5c466c5590c6"
+    },
+    {
+      "path": "3d-lab/event-schedule.js",
+      "sha1": "86ec99b5d329cce670df9810b42e6a002bc6ddf4"
+    },
+    {
+      "path": "3d-lab/feature-tree-architecture.js",
+      "sha1": "4bf5b6b6a8391bb8cef71837fad717d7d50bb4f3"
+    },
+    {
+      "path": "3d-lab/finale-state.js",
+      "sha1": "58095864b67e392c9ea762e1b31e30cab12789c6"
+    },
+    {
+      "path": "3d-lab/flora-design.js",
+      "sha1": "8a48372a2a9daf3c3659ca5ca852359f98b11481"
+    },
+    {
+      "path": "3d-lab/foliage-palette.js",
+      "sha1": "9a6b567813d1391d4feaeb502467acb7638562e1"
+    },
+    {
+      "path": "3d-lab/forest-discovery-detail.js",
+      "sha1": "1d7eb7ab7f5f5a9c793924e3b80b4e13a4299ad8"
+    },
+    {
+      "path": "3d-lab/forest-ecology-profile.js",
+      "sha1": "4755b43bed598b4c2a30668697a92aa163e1ae87"
+    },
+    {
+      "path": "3d-lab/forest-ecology.js",
+      "sha1": "2fb9dff22d7da753f9a9e093ec8518bdd787b35a"
+    },
+    {
+      "path": "3d-lab/forest-tree-library.mjs",
+      "sha1": "d294cda5173434bb3879bd2f9bbf5530ba64955e"
+    },
+    {
+      "path": "3d-lab/forest-water-profile.js",
+      "sha1": "470db3d4a4cca1592a715a54ee5c7b6628f83c6b"
+    },
+    {
+      "path": "3d-lab/game-review-shell.js",
+      "sha1": "7d7e996038cc56b21c807af65d47fbec61c25a43"
+    },
+    {
+      "path": "3d-lab/garden-activity.js",
+      "sha1": "8defc627d53b7b8b95862044a5a022577c7ad9aa"
+    },
+    {
+      "path": "3d-lab/garden-audio.js",
+      "sha1": "23b2e558aff402f9b7f35405560526e9b4f57fc7"
+    },
+    {
+      "path": "3d-lab/garden-events.js",
+      "sha1": "4bf0f580ecc450978654fe6156350fe7566b7f7c"
+    },
+    {
+      "path": "3d-lab/garden-extras-state.js",
+      "sha1": "68fa05330f03c5fc298b45dd885948a864db67ab"
+    },
+    {
+      "path": "3d-lab/garden-journal.js",
+      "sha1": "3c323ff83b15b9f31fe104bb0518ef964b1f80f9"
+    },
+    {
+      "path": "3d-lab/garden-navigation.js",
+      "sha1": "c23ab416eb1a53a88cd77c0b9584aaa8d02db54c"
+    },
+    {
+      "path": "3d-lab/garden-surface-profile.js",
+      "sha1": "d264e5a5ec0acdf7a2b8c3c72a566e9652f96440"
+    },
+    {
+      "path": "3d-lab/garden-surface.js",
+      "sha1": "7fef50d7228c821d4be2b079f6c27740a1f114aa"
+    },
+    {
+      "path": "3d-lab/garden.js",
+      "sha1": "c6b32fccc7f2a28494091aa5cfc036f577cac0a4"
+    },
+    {
+      "path": "3d-lab/ground-contact-profile.js",
+      "sha1": "fee5e552e238a7461c6b57287bbbea49f39b1adf"
+    },
+    {
+      "path": "3d-lab/ground-contacts.js",
+      "sha1": "eae814a8158aa8647b5538d491f363978c4980a8"
+    },
+    {
+      "path": "3d-lab/index.html",
+      "sha1": "00b48e91ed491a5efef3fe79782c8803a6450107"
+    },
+    {
+      "path": "3d-lab/journal-state.js",
+      "sha1": "f476a6003c36f3321b9394db2358c3c6138bcc10"
+    },
+    {
+      "path": "3d-lab/koi-swim-profile.js",
+      "sha1": "b09e6aed07a9bd52551c72c9086a6578ca93b44c"
+    },
+    {
+      "path": "3d-lab/koi-variants.js",
+      "sha1": "af0849e08a70d805850fbef739960a9baf48e17c"
+    },
+    {
+      "path": "3d-lab/koi-wake.mjs",
+      "sha1": "1f8c88bb3c43230702c285e6352b3f623cb73042"
+    },
+    {
+      "path": "3d-lab/lab.css",
+      "sha1": "4f45b94b2758484578ea53c3b83912bff253e97d"
+    },
+    {
+      "path": "3d-lab/landscape-height.js",
+      "sha1": "4f04d1a37bada6ef30aea5a8921a009bc5c80be5"
+    },
+    {
+      "path": "3d-lab/leaf-transmission.js",
+      "sha1": "3cf6d1d5ca419a3b596b44706abe2c1630137335"
+    },
+    {
+      "path": "3d-lab/lighting-pond-fill.js",
+      "sha1": "b5c89633a56943a66597eff6b070136bba22bce6"
+    },
+    {
+      "path": "3d-lab/live-frame-loop.mjs",
+      "sha1": "c122b81d9de4fcad372258dd5663f7c2292b1f4d"
+    },
+    {
+      "path": "3d-lab/material-relief.mjs",
+      "sha1": "b3fe76aa3380fce984db51df32bd777802f01567"
+    },
+    {
+      "path": "3d-lab/meadow-field.js",
+      "sha1": "4f906fcb69041456dba0e85270a76bac4373e4f5"
+    },
+    {
+      "path": "3d-lab/natural-light-profile.js",
+      "sha1": "43f85f462d5634d14569a738d6339face07d3613"
+    },
+    {
+      "path": "3d-lab/natural.js",
+      "sha1": "ac9d1d8752408966cb3d6cfa8df7d0aca993b649"
+    },
+    {
+      "path": "3d-lab/nature-v34.js",
+      "sha1": "5765a9061b174c63b40dbd111881633362f4c568"
+    },
+    {
+      "path": "3d-lab/optional-gtao.mjs",
+      "sha1": "2af412ad78c0719c85a23adbeeb2097846da3ab0"
+    },
+    {
+      "path": "3d-lab/ornate-dragon-gate.js",
+      "sha1": "1e7afaf6386850cf789a9c8e1af0f4fc898055a8"
+    },
+    {
+      "path": "3d-lab/pbr/ground/diff.jpg",
+      "sha1": "def1b39caaba70aef70855e50fcb713eeabdf190"
+    },
+    {
+      "path": "3d-lab/pbr/ground/height.png",
+      "sha1": "b4a58f4bd71d813f2e0f74115791f6b8e2f941b2"
+    },
+    {
+      "path": "3d-lab/pbr/ground/nor_gl.jpg",
+      "sha1": "f94740643958c0f89f9419f946a57fdb61530205"
+    },
+    {
+      "path": "3d-lab/pbr/ground/rough.jpg",
+      "sha1": "a653128b04d534d9b4361b085f68d05c52e5b765"
+    },
+    {
+      "path": "3d-lab/pbr/rock/diff.jpg",
+      "sha1": "061890e90952d7ff3d0f7ec13348f96580469787"
+    },
+    {
+      "path": "3d-lab/pbr/rock/nor_gl.jpg",
+      "sha1": "5bc271866237cedfbb74ebf20188f4b03ff2e9c1"
+    },
+    {
+      "path": "3d-lab/pbr/rock/rough.jpg",
+      "sha1": "14bb304f1271fa11e7fd8c941fddfea7a5c56c3a"
+    },
+    {
+      "path": "3d-lab/performance-review.mjs",
+      "sha1": "38023704907403451153e2a1e5958b0a14d5165f"
+    },
+    {
+      "path": "3d-lab/photo-materials.js",
+      "sha1": "e70a92183c8c79b3f9ce56d96e53c8e21745ffc6"
+    },
+    {
+      "path": "3d-lab/plant-wind-three.js",
+      "sha1": "7692713dd626b9334087160b4369874a0b852878"
+    },
+    {
+      "path": "3d-lab/plant-wind.mjs",
+      "sha1": "9fb34323efd0d8462fe4d35e043aa451ec2088c8"
+    },
+    {
+      "path": "3d-lab/pond-basin.js",
+      "sha1": "b2d2a009e6687ce94a5bdc291bef9618cd8469f3"
+    },
+    {
+      "path": "3d-lab/pond-detail-v36.mjs",
+      "sha1": "1d5683f048a2aeaf750d5e81e6b1f9725dde376b"
+    },
+    {
+      "path": "3d-lab/pond-motion-study.mjs",
+      "sha1": "555eb23cab4ba4194966114899b746e1b710bab6"
+    },
+    {
+      "path": "3d-lab/pond-plant-profile.js",
+      "sha1": "ede732b67a5f2e924cd50931fce9b503818634cf"
+    },
+    {
+      "path": "3d-lab/pond-plants.js",
+      "sha1": "0c2387eebf23108fa17bc538914fd7f1021852c3"
+    },
+    {
+      "path": "3d-lab/rare-dragon-clock.js",
+      "sha1": "f246301490e482b8a7885c80f82e01c0df80c580"
+    },
+    {
+      "path": "3d-lab/realistic-botany.js",
+      "sha1": "36150a3adf0d3e4aa49e8408d8d3aa2d5ab90c13"
+    },
+    {
+      "path": "3d-lab/realistic-lighting.js",
+      "sha1": "dbbc92625f424faeeb233210b4062cc872688d0f"
+    },
+    {
+      "path": "3d-lab/realistic-water.js",
+      "sha1": "a1d6f37eba7f73c8a51dc4f9b6199d5f7f5a2b22"
+    },
+    {
+      "path": "3d-lab/render-budget.js",
+      "sha1": "4509dd772bfa5151984b52e4aec242f21c6f6a97"
+    },
+    {
+      "path": "3d-lab/render-frame-probe.js",
+      "sha1": "7e15d00b4f75dcb5b0c281863ba8e5c9d889a856"
+    },
+    {
+      "path": "3d-lab/review-guard.mjs",
+      "sha1": "a6002d20e95071f4e13a2ab62ba96ddf3b1fa7b4"
+    },
+    {
+      "path": "3d-lab/river-surface-profile.mjs",
+      "sha1": "77ee125f27ac4f9715feddfd5a0f32954fe1edd2"
+    },
+    {
+      "path": "3d-lab/scan-assets/fern_02.glb",
+      "sha1": "aa62790fe834856d32cace4cec1ae3752a33c0be"
+    },
+    {
+      "path": "3d-lab/scan-assets/rock_moss_enhanced.jpg",
+      "sha1": "aa2560a525e3b0c3f8c0cb060845b89c62e51733"
+    },
+    {
+      "path": "3d-lab/scan-assets/rock_moss_set_01.glb",
+      "sha1": "aaf927e1d20fdbae8d7bb25ba444dd564a794462"
+    },
+    {
+      "path": "3d-lab/scan-layout.mjs",
+      "sha1": "c649af0b810817ed13f6cbf7ddac6422dbc59d9a"
+    },
+    {
+      "path": "3d-lab/scan-shore.js",
+      "sha1": "27acc31291f0f98b83bfcd2f5b40a45a7c9f8762"
+    },
+    {
+      "path": "3d-lab/season-foliage.js",
+      "sha1": "1c8fcd850682505b21e35d3e63f8c4511f0fe50a"
+    },
+    {
+      "path": "3d-lab/season-particles.js",
+      "sha1": "7a6b1dedd4e770d7df8cf5a52e10bf369494905b"
+    },
+    {
+      "path": "3d-lab/season-state.js",
+      "sha1": "b6edf42be3726a771bf4747d3828ee731cd90f4f"
+    },
+    {
+      "path": "3d-lab/sky-cloud-profile.mjs",
+      "sha1": "f5f5b615d410c5b2679af240c129b42823128655"
+    },
+    {
+      "path": "3d-lab/sky-explorer.js",
+      "sha1": "57c1897cc71187055cc0c4d8cf7e71dd24c68ecf"
+    },
+    {
+      "path": "3d-lab/sky-view-state.js",
+      "sha1": "410e5d3195abd3c3765ec0eae8f285b16e295ca8"
+    },
+    {
+      "path": "3d-lab/species-bark.mjs",
+      "sha1": "7e6a6cbdf6562452cb7ad8905f81fbcfa58798eb"
+    },
+    {
+      "path": "3d-lab/species-leaf-material.mjs",
+      "sha1": "6c61e1f444aeb26237f9edf587c498ba6ab02ad9"
+    },
+    {
+      "path": "3d-lab/species-leaves.mjs",
+      "sha1": "9965fd2ba0ddd5b308508330e9c29d6b9fdc3ad0"
+    },
+    {
+      "path": "3d-lab/stone-form.js",
+      "sha1": "3650cf6c44ae7fc6e0855f3ba2efb5c846a327eb"
+    },
+    {
+      "path": "3d-lab/surface-detail.mjs",
+      "sha1": "fe55008f9e990940ef00c9e7f1d0576c35ef5d08"
+    },
+    {
+      "path": "3d-lab/timber-bridge.js",
+      "sha1": "9d902a507f28dc6c0e6601feefd8b0be25653b3c"
+    },
+    {
+      "path": "3d-lab/tree-detail.mjs",
+      "sha1": "f503fea856ff8f855f66c1df7b9c58191ae8c80b"
+    },
+    {
+      "path": "3d-lab/vegetation-materials.js",
+      "sha1": "7e208b40e8ef5ea7b54d84673a463830e91f8c6c"
+    },
+    {
+      "path": "3d-lab/vegetation-relief.mjs",
+      "sha1": "6a68585601e9848411a53c3eba5f9c4c88a613bc"
+    },
+    {
+      "path": "3d-lab/water-normal.js",
+      "sha1": "96e27af10018c2ba28947c970a1a8a2bcfaecca9"
+    },
+    {
+      "path": "3d-lab/water-render-budget.js",
+      "sha1": "30e0645d069a6d3a9cb59d2133b00977bd9e668a"
+    },
+    {
+      "path": "3d-lab/weathered-stones.js",
+      "sha1": "eb9688a5dd2f35703e921fad125f255b6fc2537a"
+    },
+    {
+      "path": "3d-lab/wildlife-detail.mjs",
+      "sha1": "082023062f3dd65e6e65a24eb05948afbf0dcd31"
+    },
+    {
+      "path": "3d-lab/wildlife-route.mjs",
+      "sha1": "a96b7e79770a0cdc9973d1160d6810439277ee8f"
+    },
+    {
+      "path": "3d-lab/woodland-life.js",
+      "sha1": "8b40579a276e0b93c2e8b260bf77d5d5a0a5ee7e"
+    },
+    {
+      "path": "3d-lab/woodland-placement.js",
+      "sha1": "e04d2591010db034566def31fdc63d3011924e43"
+    },
+    {
+      "path": "3d-lab/woodland-trunk-profile.mjs",
+      "sha1": "7f6d3633d16b544ed3e6852f429f5a760e5d7d1a"
+    },
+    {
+      "path": "package.json",
+      "sha1": "36a6d9fbbaff051192233dda39c0f84b0b647788"
+    },
+    {
+      "path": "tools/autoplay-v24.mjs",
+      "sha1": "d9188766c7be19d11f1e9b56b2f3919885d97e8e"
+    },
+    {
+      "path": "tools/build-web.mjs",
+      "sha1": "38dbc7e832d47dd003801cb52cf305d5cfeb860b"
+    },
+    {
+      "path": "tools/engine-preflight.mjs",
+      "sha1": "d8a953bc5fb472707239bf0d60d942a354aeac6c"
+    },
+    {
+      "path": "tools/fix-forest-v35.mjs",
+      "sha1": "b84faf393a01bd3eedab943fe63ebd5c73665249"
+    },
+    {
+      "path": "tools/fix-v23.mjs",
+      "sha1": "cd8f66f64a31bb972b8201881e880d7267fea222"
+    },
+    {
+      "path": "tools/forest-v35.mjs",
+      "sha1": "efb50f96431f310911a6210d624b024bbbddbaf7"
+    },
+    {
+      "path": "tools/gate-v26-test.mjs",
+      "sha1": "5f1f38f3b53562c4e2e0832f1ea1fa49727739e8"
+    },
+    {
+      "path": "tools/gate-v27.mjs",
+      "sha1": "bd40dbc14dbb7063055d453929aa2a1a2eb254e4"
+    },
+    {
+      "path": "tools/gate-v28-fix.mjs",
+      "sha1": "23503635c5aa01fd2ada1937d7be57615da15443"
+    },
+    {
+      "path": "tools/gate-v28-test.mjs",
+      "sha1": "6245defbe95c7eaaaa912f51218ef0925eeee16e"
+    },
+    {
+      "path": "tools/natural-colour-v29.mjs",
+      "sha1": "d3197cf710d922784b1dfbc9a0b143e6f098d0cf"
+    },
+    {
+      "path": "tools/perches-v25.mjs",
+      "sha1": "4d9f2d95a4ab9a5f4ae9d889eebee47b897cbdc8"
+    },
+    {
+      "path": "tools/pond-detail-v36.mjs",
+      "sha1": "9f1ed339c8a1770a92df2623816f5541b3e130fb"
+    },
+    {
+      "path": "tools/prepare-engine.mjs",
+      "sha1": "e31c8e2872299dd8138812bbeb1552705064df9e"
+    },
+    {
+      "path": "tools/preview-upgrade.mjs",
+      "sha1": "6840dfedff1291551f0a999a11059caa338fdfae"
+    },
+    {
+      "path": "tools/prototype-v34.mjs",
+      "sha1": "82fc79893da8e5f241f27054d2f9a225506fc465"
+    },
+    {
+      "path": "tools/vendor/ACORN-LICENSE.txt",
+      "sha1": "2aac288168c4f2de24ae5d115b7d699a3c2969a8"
+    },
+    {
+      "path": "tools/vendor/acorn.mjs",
+      "sha1": "5224b157437e07e7d6d14b5f0e38dd2e11919993"
+    },
+    {
+      "path": "vercel.json",
+      "sha1": "8d9832571c6acea8ab6376fcbf52374df1156596"
+    }
+  ]
+}

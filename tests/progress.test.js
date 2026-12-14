@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {normalizeProgress,collectTreasure,serializeProgress,parseProgress} from '../src/game/progress.js';
+test('new guest starts inside compact garden',()=>{const p=normalizeProgress();assert.deepEqual(p.position,{x:0,z:10});assert.equal(p.mode,'explore')});
+test('duplicates removed and invalid identifiers ignored',()=>{let p=collectTreasure({},'sakura');p=collectTreasure(p,'sakura');assert.deepEqual(p.treasures,['sakura']);assert.deepEqual(collectTreasure(p,'<bad>').treasures,['sakura'])});
+test('mode switch preserves progress',()=>{const p=collectTreasure({},'moon');assert.deepEqual(normalizeProgress({...p,mode:'adventure'}).treasures,['moon'])});
+test('bounds and dragon variants',()=>{const p=normalizeProgress({position:{x:999,z:-99},dragons:['dragon-1','dragon-9']});assert.deepEqual(p.position,{x:15,z:-15});assert.deepEqual(p.dragons,['dragon-1'])});
+test('portable backup round trip and schema protection',()=>{const p=collectTreasure({},'moon');assert.deepEqual(parseProgress(serializeProgress(p)),p);assert.throws(()=>parseProgress('{"version":2,"world":"garden-v1"}'));assert.throws(()=>parseProgress('{}'))});

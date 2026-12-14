@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {toLegacyVibrance,fromLegacyVibrance,formatVibrance,clampVibrance,bindGardenVibrance} from '../3d-lab/garden-vibrance.mjs';
+test('V36 +20 is new zero, endpoints and migration',()=>{
+  assert.deepEqual([-50,-25,0,25,50].map(toLegacyVibrance),[-30,-5,20,45,70]);
+  assert.equal(fromLegacyVibrance(20),0);
+  assert.equal(fromLegacyVibrance(null),0);
+  assert.equal(clampVibrance(Infinity),0);
+  assert.equal(clampVibrance(90),50);
+  assert.equal(formatVibrance(25),'+25%');
+  assert.equal(formatVibrance(0),'0%');
+});
+test('controls, reset and reload preserve relative values',()=>{
+  const control=()=>Object.assign(new EventTarget(),{setAttribute(){}});
+  const slider=control(),reset=control(),label={},values=[],map=new Map();
+  const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+  const opts={slider,reset,label,storage,applyGarden:x=>values.push(x)};
+  const binding=bindGardenVibrance(opts);
+  assert.equal(slider.value,'0');
+  assert.equal(values.at(-1),20);
+  slider.value='50';slider.dispatchEvent(new Event('input'));
+  assert.equal(values.at(-1),70);
+  binding.dispose();
+  const reload=bindGardenVibrance(opts);
+  assert.equal(reload.value,50);
+  reset.dispatchEvent(new Event('click'));
+  assert.equal(label.textContent,'0%');
+  assert.equal(values.at(-1),20);
+  reload.dispose();
+});

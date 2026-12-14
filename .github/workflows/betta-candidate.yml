@@ -1,0 +1,55 @@
+name: Betta candidate checks
+on:
+  push:
+    branches: [feature/forest-blockout]
+    paths:
+      - '3d-lab/**'
+      - 'tests/**'
+      - 'tools/**'
+      - 'package.json'
+      - '.github/workflows/betta-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  betta-candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check candidate modules
+        run: |
+          node --check 3d-lab/native-betta-habitat.mjs
+          node --check 3d-lab/native-betta-renderer.mjs
+          node --check 3d-lab/betta-anatomy.mjs
+          node --check 3d-lab/betta-materials.mjs
+      - name: Run full repository test suite
+        run: npm test
+      - name: Package exact V36 betta staging modules
+        uses: actions/upload-artifact@v4
+        with:
+          name: v36-betta-staging
+          if-no-files-found: error
+          path: |
+            3d-lab/animal-reaction.js
+            3d-lab/betta-habitat.mjs
+            3d-lab/betta-anatomy.mjs
+            3d-lab/betta-materials.mjs
+            3d-lab/valley-600-layout.mjs
+            3d-lab/central-pond-geometry.mjs
+            3d-lab/native-betta-habitat.mjs
+            3d-lab/native-betta-renderer.mjs
+            tools/stage-v36-navigation-budget.mjs
+            tools/stage-v36-bettas.mjs
+            tools/stage-v36-combined.mjs
+            tools/recover-v36.py
+            tools/*.mjs
+            tools/*.py
+            docs/v36-source-manifest.json
+            recovery/v36/**
+            patches/v36/**
+            3d-lab/*.mjs
+            tests/v36-basin-optics.test.mjs
+            tests/v36-water-optics.test.mjs

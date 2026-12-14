@@ -25,12 +25,5 @@ jobs:
           node --check 3d-lab/native-betta-renderer.mjs
           node --check 3d-lab/betta-anatomy.mjs
           node --check 3d-lab/betta-materials.mjs
-      - name: Run betta tests
-        run: |
-          node --test \
-            tests/betta-anatomy.test.mjs \
-            tests/betta-native-detail.test.mjs \
-            tests/betta-habitat.test.js \
-            tests/betta-materials.test.mjs \
-            tests/native-betta-habitat.test.mjs \
-            tests/native-betta-renderer.test.mjs
+      - name: Run full repository test suite
+        run: npm test

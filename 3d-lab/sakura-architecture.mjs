@@ -35,7 +35,7 @@ export function sakuraArchitecture({seed=41,height=15,quality='High',lean=1}={})
  const f=rng(seed+100003*b+1601*j+173*k+19*n),t=.18+.8*((n*.61803398875+.17)%1),u=t*5,i=Math.floor(u),p=blend(twig[i],twig[i+1],u-i),ang=n*2.399963+f()*.6;
  // Alternate compact spur clusters with gaps and individual flowers.
  const cluster=n%3,radial=.027+f()*(cluster===0?.16:.09),offset=[Math.cos(ang)*radial,(f()-.4)*.12,Math.sin(ang)*radial];
- const maturity=f(),radius=(.016+f()*.014)*(maturity<.12?.58:1);
+ const maturity=f(),radius=.018+f()*.012;
  flowers.push({position:mul(add(p,offset),h),radius,azimuth:ang,tilt:.18+f()*2.25,tint:.84+f()*.16,phase:f()*TAU,maturity});
  }
  }

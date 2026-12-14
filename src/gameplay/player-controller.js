@@ -88,8 +88,21 @@ export function createPlayerController({
       y: state.position.y + settings.height * 0.82,
       z: state.position.z
     };
+    // Renderer adapter may raycast/spherecast against scene geometry to prevent
+    // the camera clipping through trunks, cliffs, gates or pond banks.
+    const safeDistance = cameraRig?.resolveDistance?.({
+      target: cameraTarget,
+      yaw: state.yaw,
+      pitch: state.pitch,
+      desiredDistance: state.distance,
+      minDistance: settings.cameraMinDistance,
+      maxDistance: settings.cameraMaxDistance
+    });
+    const resolvedDistance = Number.isFinite(safeDistance)
+      ? clamp(safeDistance, settings.cameraMinDistance, state.distance)
+      : state.distance;
     cameraRig?.setOrbit?.({
-      yaw: state.yaw, pitch: state.pitch, distance: state.distance, target: cameraTarget
+      yaw: state.yaw, pitch: state.pitch, distance: resolvedDistance, target: cameraTarget
     });
     return getState();
   }

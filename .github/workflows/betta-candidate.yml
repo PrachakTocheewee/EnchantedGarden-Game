@@ -27,3 +27,19 @@ jobs:
           node --check 3d-lab/betta-materials.mjs
       - name: Run full repository test suite
         run: npm test
+      - name: Package exact V36 betta staging modules
+        uses: actions/upload-artifact@v4
+        with:
+          name: v36-betta-staging
+          if-no-files-found: error
+          path: |
+            3d-lab/animal-reaction.js
+            3d-lab/betta-habitat.mjs
+            3d-lab/betta-anatomy.mjs
+            3d-lab/betta-materials.mjs
+            3d-lab/valley-600-layout.mjs
+            3d-lab/central-pond-geometry.mjs
+            3d-lab/native-betta-habitat.mjs
+            3d-lab/native-betta-renderer.mjs
+            tools/stage-v36-navigation-budget.mjs
+            tools/stage-v36-bettas.mjs

@@ -23,7 +23,7 @@ test('bridge wraps existing render without owning the RAF loop', () => {
   bridge.dispose();
 });
 
-test('morph frames are tagged and prewarm is deferred during morph', () => {
+test('morph frames are tagged, timed, and prewarm is deferred during morph', () => {
   const renderer = makeRenderer();
   let t = 0;
   let steps = 0;
@@ -31,9 +31,25 @@ test('morph frames are tagged and prewarm is deferred during morph', () => {
   const bridge = createRenderLoopBridge({ renderer, gl: null, prewarmQueue: queue, now: () => ++t });
   bridge.renderFrame({}, {}, { timestamp: 0, morphActive: true });
   assert.equal(steps, 0);
-  bridge.renderFrame({}, {}, { timestamp: 20, morphActive: false });
+  bridge.renderFrame({}, {}, { timestamp: 20, morphActive: true });
+  bridge.renderFrame({}, {}, { timestamp: 80, morphActive: false });
   assert.equal(steps, 1);
-  assert.equal(bridge.report().frameTimes.morph.samples, 0);
+  const report = bridge.report();
+  assert.equal(report.frameTimes.morph.samples, 1);
+  assert.equal(report.events.recent.filter(event => event.name === 'morph:start').length, 1);
+  assert.equal(report.events.recent.find(event => event.name === 'morph:end').detail.durationMs, 80);
+  assert.equal(report.events.durations.morph.worstMs, 80);
+  bridge.dispose();
+});
+
+test('owner event hooks record shader and texture lifecycle durations', () => {
+  const bridge = createRenderLoopBridge({ renderer: makeRenderer(), gl: null, now: () => 0 });
+  const token = bridge.beginEvent('shaderCompile', { program: 'dragon-morph' }, 10);
+  bridge.endEvent(token, 18);
+  bridge.markEvent('textureUpload', { texture: 'dragon-normal' }, 20);
+  const report = bridge.report().events;
+  assert.equal(report.durations.shaderCompile.worstMs, 8);
+  assert.equal(report.recent.at(-1).name, 'textureUpload');
   bridge.dispose();
 });
 

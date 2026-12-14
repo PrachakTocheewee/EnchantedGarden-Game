@@ -37,12 +37,13 @@ test("sprint is faster than walk and diagonal input is normalized", () => {
 
 test("jump only starts while grounded and ceiling collision stops ascent", () => {
   const world = makeWorld();
+  const player = createPlayerController({ world });
+  player.update({}, 1 / 60); // establish grounded state from collision adapter
   world.moveCapsule = ({ position, displacement }) => ({
     position: { x: position.x, y: position.y + displacement.y, z: position.z },
     grounded: false,
     hitCeiling: true
   });
-  const player = createPlayerController({ world });
   player.update({ jumpPressed: true }, 1 / 60);
   assert.equal(player.getState().velocityY, 0);
 });

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#9bc8bd">
+<title>Enchanted Garden — Garden & Pond Preview</title>
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bc8bd;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;z-index:2;left:22px;top:20px;pointer-events:none;color:#f8f4df;text-shadow:0 2px 16px #173b32}
+.kicker{font-size:10px;letter-spacing:.28em;text-transform:uppercase;color:#e8e6c5;font-weight:700}
+h1{font-family:Georgia,serif;font-size:clamp(27px,4vw,48px);font-weight:500;letter-spacing:.015em;margin:6px 0 2px}
+#subtitle{font-size:12px;letter-spacing:.12em;color:#e2ead6}
+#controls{position:fixed;z-index:3;right:20px;top:20px;display:flex;gap:8px}
+button{border:1px solid #ffffff70;border-radius:999px;background:#173d35b8;color:#fff;padding:10px 15px;font:600 12px system-ui;backdrop-filter:blur(12px);cursor:pointer}
+button:hover{background:#245b4d}
+#hint{position:fixed;left:22px;bottom:20px;color:#f8f4df;background:#173d35a8;padding:9px 13px;border:1px solid #ffffff35;border-radius:12px;font-size:11px;letter-spacing:.04em;backdrop-filter:blur(12px)}
+#status{position:fixed;right:20px;bottom:20px;color:#f8f4df;font-size:10px;text-shadow:0 1px 8px #173b32}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#b9d7c9,#7eaa94);color:#21493b;font:16px Georgia,serif;z-index:5;transition:opacity .5s}
+@media(max-width:600px){#hud{left:14px;top:14px}#controls{right:12px;top:auto;bottom:65px;flex-direction:column}#hint{left:12px;bottom:12px;font-size:10px}#status{display:none}}
+</style>
+</head>
+<body>
+<div id="loading">Preparing the garden…</div>
+<header id="hud"><div class="kicker">A quiet place between worlds</div><h1>Enchanted Garden</h1><div id="subtitle">GARDEN · POND · WATERFALL</div></header>
+<div id="controls"><button id="day">Daylight</button><button id="camera">Change view</button></div>
+<div id="hint">Drag to look around · Scroll to move closer</div><div id="status">Garden-only visual study</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import {valley,terrainHeight,pondDepth,pondRadius} from '../3d-lab/valley-600-layout.mjs';
+import {createPondMesh,pondHabitatAnchors} from '../3d-lab/central-pond-geometry.mjs';
+import {sanctuaryBankSites} from '../3d-lab/sanctuary-bank-dressing.mjs';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xa9c8c5);
+scene.fog=new THREE.FogExp2(0xa9c8c5,.00112);
+// A continuous sky dome: zenith, horizon haze and sunlight share one gradient.
+const skyUniforms={uNight:{value:0},uSunDirection:{value:new THREE.Vector3(-180,300,110).normalize()}};
+const skyMaterial=new THREE.ShaderMaterial({
+ uniforms:skyUniforms,side:THREE.BackSide,depthWrite:false,depthTest:false,toneMapped:false,
+ vertexShader:`varying vec3 vSkyDirection;void main(){vSkyDirection=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+ fragmentShader:`varying vec3 vSkyDirection;uniform float uNight;uniform vec3 uSunDirection;
+ void main(){
+  vec3 d=normalize(vSkyDirection);float h=clamp(d.y*.5+.5,0.0,1.0);
+  vec3 zenith=vec3(.19,.39,.55);vec3 horizon=vec3(.66,.77,.75);
+  vec3 day=mix(horizon,zenith,smoothstep(.02,.78,h));
+  float haze=1.0-smoothstep(0.0,.34,abs(d.y));
+  day=mix(day,vec3(.76,.81,.76),haze*.24);
+  float sunGlow=pow(max(dot(d,normalize(uSunDirection)),0.0),18.0);
+  day+=vec3(.20,.15,.09)*sunGlow;
+  vec3 nightSky=mix(vec3(.035,.075,.12),vec3(.012,.025,.055),smoothstep(.12,.9,h));
+  vec3 color=mix(day,nightSky,uNight);
+  gl_FragColor=vec4(color,1.0);
+ }`
+});
+const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1400,40,28),skyMaterial);
+skyDome.renderOrder=-1000;scene.add(skyDome);
+const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,2200);
+camera.position.set(255,185,310);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe9f5ed,0x647b62,1.65));
+const sun=new THREE.DirectionalLight(0xffedcf,2.4);sun.position.set(-180,300,110);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-340;sun.shadow.camera.right=340;sun.shadow.camera.top=340;sun.shadow.camera.bottom=-340;scene.add(sun);
+const fill=new THREE.DirectionalLight(0xb4d6e8,.55);fill.position.set(200,120,-250);scene.add(fill);
+const mat=(color,roughness=.86,extra={})=>new THREE.MeshStandardMaterial({color,roughness,...extra});
+const groundMat=mat(0x667e50),grassMat=mat(0x81965c),stoneMat=mat(0x858c7b),darkStone=mat(0x596e64),barkMat=mat(0x55483a),mossMat=mat(0x526f4b);
+function addMesh(g,m,parent=scene){const o=new THREE.Mesh(g,m);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function sampleGround(x,z){return terrainHeight(x,z)}
+// Terrain is generated from the shared 600 m valley layout, not a flat placeholder.
+{
+ const n=200,size=valley.visibleHalf*2,positions=[],uv=[],indices[];
+ for(let iz=0;iz<=n;iz++)for(let ix=0;ix<=n;ix++){
+  const x=-size/2+size*ix/n,z=-size/2+size*iz/n;
+  positions.push(x,sampleGround(x,z),z);uv.push(ix/n,iz/n);
+ }
+ for(let z=0;z<n;z++)for(let x=0;x<n;x++){const a=z*(n+1)+x,b=a+1,c=a+n+1,d=c+1;indices.push(a,c,b,b,c,d)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();
+ const terrain=addMesh(g,groundMat);terrain.receiveShadow=true;
+}
+// Meadow patches soften the terrain and frame the paths.
+const meadowGeo=new THREE.CircleGeometry(1,32),meadowItems=[];
+for(let i=0;i<180;i++){
+ const a=i*2.399,r=55+Math.sqrt(i)*13,x=Math.cos(a)*r,z=Math.sin(a)*r+20;
+ if(pondRadius(x,z)<1.16)continue;
+ meadowItems.push({x,z,sx:5+(i%5)*2,sz:3+(i%4)*1.6});
+}
+const meadowBatch=new THREE.InstancedMesh(meadowGeo,grassMat,meadowItems.length),meadowDummy=new THREE.Object3D();
+meadowItems.forEach((p,i)=>{meadowDummy.position.set(p.x,sampleGround(p.x,p.z)+.12,p.z);meadowDummy.rotation.x=-Math.PI/2;meadowDummy.scale.set(p.sx,p.sz,1);meadowDummy.updateMatrix();meadowBatch.setMatrixAt(i,meadowDummy.matrix)});
+meadowBatch.receiveShadow=true;scene.add(meadowBatch);
+// Central pond uses the existing depth-aware geometry.
+{
+ const data=createPondMesh({surface:false,rings:54,segments:160});
+ const bed=new THREE.BufferGeometry();bed.setAttribute('position',new THREE.BufferAttribute(data.positions,3));bed.setIndex(new THREE.BufferAttribute(data.indices,1));bed.computeVertexNormals();addMesh(bed,mat(0x405f55));
+ const waterData=createPondMesh({surface:true,rings:54,segments:160});
+ const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.BufferAttribute(waterData.positions,3));wg.setAttribute('uv',new THREE.BufferAttribute(waterData.uvs,2));wg.setIndex(new THREE.BufferAttribute(waterData.indices,1));wg.computeVertexNormals();
+ const water=new THREE.MeshPhysicalMaterial({color:0x5eaaa0,metalness:.12,roughness:.19,transparent:true,opacity:.88,clearcoat:1,clearcoatRoughness:.08,side:THREE.DoubleSide});
+ const surface=addMesh(wg,water);surface.position.y=.035;surface.receiveShadow=true;
+ // Fine concentric rings add a soft, continuous water glimmer without a game mechanic.
+ const rippleMat=new THREE.MeshBasicMaterial({color:0xd4e8d5,transparent:true,opacity:.12,side:THREE.DoubleSide});
+ for(let i=0;i<9;i++){const ring=new THREE.Mesh(new THREE.RingGeometry(.4+i*1.7,.48+i*1.7,96),rippleMat);ring.rotation.x=-Math.PI/2;ring.position.set(-35,.08,30+i*3);ring.scale.set(1.25,.82,1);scene.add(ring)}
+}
+// Organic shoreline stones, moss and sedges are sampled from the pond-bank placement module.
+const sites=sanctuaryBankSites({quality:'High',clusters:190,treeAnchors:[]});
+const rockGeo=new THREE.DodecahedronGeometry(1,1),fernGeo=new THREE.ConeGeometry(.24,1.4,5),reedGeo=new THREE.ConeGeometry(.09,1.15,5);
+const rockMats=[mat(0x747e70),mat(0x8a8c78),mat(0x596e62)],fernMats=[mat(0x526f45),mat(0x71864b),mat(0x3f684b)];
+for(const kind of ['rock','moss','gravel','fern','sedge','root']){
+ const subset=sites.filter(s=>s.kind===kind),geo=kind==='fern'?fernGeo:kind==='sedge'?reedGeo:rockGeo;
+ const groups=kind==='fern'||kind==='sedge'?fernMats:rockMats;
+ const inst=new THREE.InstancedMesh(geo,groups[0],subset.length);
+ const dummy=new THREE.Object3D(),col=new THREE.Color();
+ subset.forEach((s,i)=>{dummy.position.set(s.x,s.y+(kind==='rock'?s.size*.3:.15),s.z);dummy.rotation.set(kind==='fern'?.15:0,s.yaw,kind==='fern'?.12:0);dummy.scale.set(kind==='gravel'?s.size*.7:s.size,kind==='fern'?s.size*1.5:s.size*.55,kind==='fern'?s.size*.7:s.size);dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);col.set(groups[(i*7)%groups.length].color);inst.setColorAt(i,col)});inst.castShadow=true;inst.receiveShadow=true;scene.add(inst);
+}
+// Forest trees: distinct Japanese maple, sakura, ginkgo, pine and willow silhouettes.
+function makeTree(x,z,type,scale=1,seed=1){
+ const y=sampleGround(x,z),group=new THREE.Group();group.position.set(x,y,z);group.scale.setScalar(scale);scene.add(group);
+ const trunk=addMesh(new THREE.CylinderGeometry(.42,.72,9,9),barkMat,group);trunk.position.y=4.4;
+ const palette=type==='maple'?[0x9f463c,0xb85a45,0x7f3734]:type==='sakura'?[0xe9a9b3,0xf4c6c8,0xd98eaa]:type==='ginkgo'?[0xc6a943,0xd9c46a,0x9d9a43]:type==='willow'?[0x789a68,0x9eb27a]:type==='pine'?[0x315c4a,0x426d55]:[0x63865c,0x829c66];
+ const count=type==='pine'?5:8;
+ for(let i=0;i<count;i++){
+  const a=i*2.399+seed,r=type==='pine'?1.8:2.6,yy=type==='pine'?7+i*2.4:8+(i%3)*1.35;
+  const crown=addMesh(new THREE.IcosahedronGeometry(type==='pine'?3.5:3.3+(i%3)*.7,2),mat(palette[i%palette.length],.94),group);
+  crown.position.set(Math.cos(a)*r,yy,Math.sin(a)*r);crown.scale.set(type==='ginkgo'?1.45:.95,type==='pine'?1.25:.82,type==='willow'?1.18:1);
+ }
+ if(type==='sakura'||type==='maple'){
+  for(let i=0;i<18;i++){const a=i*2.4+seed,r=2+((i*7)%9)*.22;const leaf=addMesh(new THREE.IcosahedronGeometry(.34,1),mat(palette[i%palette.length]),group);leaf.position.set(Math.cos(a)*r,8+(i%5)*.75,Math.sin(a)*r);leaf.castShadow=false;}
+ }
+ return group;
+}
+// Distant forest layers sit on the same extended valley terrain.
+ // Their silhouettes fade into the sky's horizon haze instead of ending at a hard backdrop.
+{
+ const pineGeo=new THREE.ConeGeometry(5.2,22,7),broadGeo=new THREE.IcosahedronGeometry(5.7,1);
+ const trunkGeo=new THREE.CylinderGeometry(.24,.48,10,6);
+ const pineMat=mat(0x3e5c4d,1),broadMat=mat(0x60765a,1),trunkMat=mat(0x514a3c,1);
+ const pines=new THREE.InstancedMesh(pineGeo,pineMat,216),broad=new THREE.InstancedMesh(broadGeo,broadMat,216),trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,216);
+ const dummy=new THREE.Object3D(),color=new THREE.Color();let pi=0,bi=0,ti=0;
+ const pineColors=[0x344f46,0x405e4d,0x496550],broadColors=[0x536b52,0x62795b,0x718366];
+ for(let layer=0;layer<3;layer++)for(let i=0;i<72;i++){
+  const angle=(i/72)*Math.PI*2+layer*.035;
+  const seed=(i*37+layer*91)%101/101;
+  const radius=405+layer*155+seed*34;
+  const x=Math.cos(angle)*radius*1.08,z=Math.sin(angle)*radius*.94,y=sampleGround(x,z);
+  const scale=1.35+seed*1.35,isPine=(i+layer*3)%5<3;
+  dummy.position.set(x,y+scale*5,z);dummy.rotation.set(0,angle,0);dummy.scale.setScalar(scale);dummy.updateMatrix();
+  trunks.setMatrixAt(ti++,dummy.matrix);
+  if(isPine){
+   dummy.position.set(x,y+scale*15,z);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();
+   pines.setMatrixAt(pi,dummy.matrix);color.setHex(pineColors[(i+layer)%pineColors.length]);pines.setColorAt(pi++,color);
+  }else{
+   dummy.position.set(x,y+scale*10,z);dummy.scale.set(1.25*scale,.88*scale,1.15*scale);dummy.updateMatrix();
+   broad.setMatrixAt(bi,dummy.matrix);color.setHex(broadColors[(i+layer)%broadColors.length]);broad.setColorAt(bi++,color);
+  }
+ }
+ pines.count=pi;broad.count=bi;trunks.count=ti;
+ pines.castShadow=false;broad.castShadow=false;trunks.castShadow=false;
+ scene.add(trunks,pines,broad);
+}
+const trees=[
+ [-160,-150,'pine',2.8],[-120,-190,'pine',2.4],[-210,-65,'pine',2.1],[-190,80,'pine',2.5],[170,-170,'pine',2.8],[210,-80,'pine',2.2],[185,170,'pine',2.7],[-185,185,'pine',2.4],
+ [-82,-145,'maple',2.2],[-130,-92,'sakura',1.9],[-40,-160,'ginkgo',2.2],[125,-135,'maple',2.3],[165,-85,'sakura',1.8],[100,145,'ginkgo',2.1],[-140,130,'willow',2.0],[145,70,'willow',1.8],
+ [-95,90,'sakura',1.55],[82,-95,'maple',1.65],[-175,30,'ginkgo',1.6],[175,115,'maple',1.8]
+];
+trees.forEach((t,i)=>makeTree(t[0],t[1],t[2],t[3],i*.61));
+// Smaller shrubs and wildflower dots create foreground depth.
+const flowerGeo=new THREE.SphereGeometry(.12,6,5),flowerMats=[mat(0xf0c7d0),mat(0xe8d98d),mat(0xe6e5dc),mat(0xb8a6d7)],flowerItems=[];
+for(let i=0;i<950;i++){
+ const a=i*2.399,r=45+Math.sqrt(i)*4.1,x=Math.cos(a)*r,z=Math.sin(a)*r+20;
+ if(pondRadius(x,z)<1.13)continue;
+ flowerItems.push({x,z,color:flowerMats[i%4].color});
+}
+const flowerBatch=new THREE.InstancedMesh(flowerGeo,flowerMats[0],flowerItems.length),flowerDummy=new THREE.Object3D(),flowerColor=new THREE.Color();
+flowerItems.forEach((p,i)=>{flowerDummy.position.set(p.x,sampleGround(p.x,p.z)+.3,p.z);flowerDummy.scale.set(.8,1.2,.8);flowerDummy.updateMatrix();flowerBatch.setMatrixAt(i,flowerDummy.matrix);flowerColor.copy(p.color);flowerBatch.setColorAt(i,flowerColor)});
+flowerBatch.castShadow=false;scene.add(flowerBatch);
+// Curving pale stone garden paths.
+function path(points,width=4){
+ for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),angle=Math.atan2(dx,dz),steps=Math.ceil(len/3);
+  for(let j=0;j<steps;j++){const t=(j+.5)/steps,x=a[0]+dx*t,z=a[1]+dz*t;const p=addMesh(new THREE.BoxGeometry(width,.24,Math.max(2,len/steps+1)),stoneMat);p.position.set(x,sampleGround(x,z)+.25,z);p.rotation.y=angle;p.scale.x=.82+(j%3)*.12;}
+ }
+}
+path([[-210,170],[-150,130],[-115,80],[-85,25],[-30,-20],[25,-42],[80,-72],[130,-130]],5);
+path([[150,170],[115,125],[90,95],[55,75],[15,65]],3.4);
+// Stepping stones around the near shore.
+for(let i=0;i<24;i++){const a=-.15+i*.14,x=Math.cos(a)*112,z=26+Math.sin(a)*81+8;const s=addMesh(new THREE.CylinderGeometry(2.2,2.7,.55,7),stoneMat);s.position.set(x,sampleGround(x,z)+.22,z);s.rotation.y=i*.37;}
+// Small arched bridge at the east pond edge.
+{
+ const bridge=new THREE.Group();scene.add(bridge);
+ for(let i=0;i<13;i++){const x=92+i*2.2,z=25+Math.sin(i/12*Math.PI)*5;const plank=addMesh(new THREE.BoxGeometry(2.5,.65,10),mat(0x795b42),bridge);plank.position.set(x,sampleGround(x,z)+1.2,z);plank.rotation.z=-Math.cos(i/12*Math.PI)*.17;}
+ for(const side of [-1,1]){const rail=addMesh(new THREE.CylinderGeometry(.18,.24,29,8),barkMat,bridge);rail.position.set(105,4.6,25+side*5);rail.rotation.z=Math.PI/2;const post=addMesh(new THREE.CylinderGeometry(.22,.28,4,8),barkMat,bridge);post.position.set(92,3,25+side*5);}
+}
+// Waterfall curtain in front of the northern garden cliff, aligned to the shared valley route.
+{
+ const p=valley.waterfall.points,top=p[0],bottom=p[p.length-1],width=valley.scale.fallsWidth;
+ const geo=new THREE.PlaneGeometry(width,Math.max(8,top.y-bottom.y),8,32);
+ const waterFall=addMesh(geo,new THREE.MeshPhysicalMaterial({color:0xc5e8e8,transparent:true,opacity:.72,roughness:.12,metalness:.08,side:THREE.DoubleSide,depthWrite:false}));
+ waterFall.position.set(0,(top.y+bottom.y)/2,top.z);waterFall.rotation.x=.08;
+ const poolMist=new THREE.Mesh(new THREE.SphereGeometry(8,16,8),new THREE.MeshBasicMaterial({color:0xe4f3e8,transparent:true,opacity:.12}));poolMist.position.set(0,.5,bottom.z+2);poolMist.scale.set(2,.18,1);scene.add(poolMist);
+}
+// Day/night is a simple environment presentation control, not a gameplay clock.
+let night=false;document.querySelector('#day').onclick=()=>{night=!night;document.querySelector('#day').textContent=night?'Moonlight':'Daylight';scene.background.set(night?0x172c3d:0xa9c8c5);scene.fog.color.set(night?0x233a45:0xa9c8c5);skyUniforms.uNight.value=night?1:0;sun.intensity=night?.32:2.4;fill.intensity=night?.75:.55;renderer.toneMappingExposure=night?.82:1.05;};
+const views=[{p:[255,185,310],look:[0,12,20]},{p:[170,115,245],look:[0,0,26]},{p:[0,82,220],look:[0,12,25]}];let view=0;let target=new THREE.Vector3(...views[0].look),drag=false,lastX=0,lastY=0,yaw=0,pitch=0;
+function setView(){const v=views[view];camera.position.set(...v.p);target.set(...v.look);camera.lookAt(target);}
+setView();document.querySelector('#camera').onclick=()=>{view=(view+1)%views.length;setView()};
+renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointerup',()=>drag=false);
+renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.003;pitch=Math.max(-.55,Math.min(.55,pitch+dy*.002));const offset=camera.position.clone().sub(target);offset.applyAxisAngle(new THREE.Vector3(0,1,0),-dx*.003);camera.position.copy(target).add(offset);camera.position.y+=dy*.18;camera.lookAt(target)});
+renderer.domElement.addEventListener('wheel',e=>{const d=camera.position.clone().sub(target);d.multiplyScalar(e.deltaY>0?1.07:.93);const len=Math.max(55,Math.min(650,d.length()));d.setLength(len);camera.position.copy(target).add(d);camera.lookAt(target)},{passive:true});
+function animate(t){requestAnimationFrame(animate);const time=t*.001;sun.position.x=-180+Math.sin(time*.025)*25;renderer.render(scene,camera)}requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight)});
+document.querySelector('#loading').style.opacity='0';setTimeout(()=>document.querySelector('#loading')?.remove(),550);
+</script></body></html>

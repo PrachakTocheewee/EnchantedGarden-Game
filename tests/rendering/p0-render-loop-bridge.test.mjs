@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRenderLoopBridge } from '../../src/rendering/p0-render-loop-bridge.mjs';
+
+function makeRenderer() {
+  return {
+    info: { render: { calls: 8, triangles: 1200, points: 4, lines: 0 }, memory: { textures: 3, geometries: 5 }, programs: [{}] },
+    render() { this.info.render.calls += 1; }
+  };
+}
+
+test('bridge wraps existing render without owning the RAF loop', () => {
+  const renderer = makeRenderer();
+  let t = 0;
+  const reports = [];
+  const bridge = createRenderLoopBridge({ renderer, gl: null, now: () => ++t, reportIntervalMs: 100, onReport: r => reports.push(r) });
+  bridge.renderFrame({}, {}, { timestamp: 0 });
+  bridge.renderFrame({}, {}, { timestamp: 16 });
+  assert.equal(renderer.info.render.calls, 10);
+  assert.equal(bridge.report().render.triangles, 1200);
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].gpuTimerSupported, false);
+  bridge.dispose();
+});
+
+test('morph frames are tagged and prewarm is deferred during morph', () => {
+  const renderer = makeRenderer();
+  let t = 0;
+  let steps = 0;
+  const queue = { pending: 1, tick({ morph }) { if (!morph) steps++; } };
+  const bridge = createRenderLoopBridge({ renderer, gl: null, prewarmQueue: queue, now: () => ++t });
+  bridge.renderFrame({}, {}, { timestamp: 0, morphActive: true });
+  assert.equal(steps, 0);
+  bridge.renderFrame({}, {}, { timestamp: 20, morphActive: false });
+  assert.equal(steps, 1);
+  assert.equal(bridge.report().frameTimes.morph.samples, 0);
+  bridge.dispose();
+});
+
+test('render exceptions propagate and bridge can still be disposed', () => {
+  const renderer = makeRenderer();
+  renderer.render = () => { throw new Error('render failed'); };
+  const bridge = createRenderLoopBridge({ renderer, gl: null, now: () => 10 });
+  assert.throws(() => bridge.renderFrame({}, {}, { timestamp: 0 }), /render failed/);
+  bridge.dispose();
+  assert.throws(() => bridge.renderFrame({}, {}, { timestamp: 1 }), /disposed/);
+});
+
+test('invalid integration inputs fail early', () => {
+  assert.throws(() => createRenderLoopBridge({ renderer: {} }), /renderer/);
+  assert.throws(() => createRenderLoopBridge({ renderer: makeRenderer(), reportIntervalMs: 10 }), /reportIntervalMs/);
+});

@@ -86,3 +86,15 @@ test("fullscreen and reset delegate to host without browser globals", async () =
   assert.equal(entered, 1);
   assert.equal(reset, 1);
 });
+
+test("camera collision adapter shortens orbit distance without changing desired zoom", () => {
+  let orbit;
+  const cameraRig = {
+    resolveDistance: ({ desiredDistance }) => desiredDistance - 1.5,
+    setOrbit: (value) => { orbit = value; }
+  };
+  const player = createPlayerController({ world: makeWorld(), cameraRig });
+  player.update({}, 1 / 60);
+  assert.equal(orbit.distance, 4);
+  assert.equal(player.getState().distance, 5.5);
+});

@@ -43,3 +43,10 @@ jobs:
             3d-lab/native-betta-renderer.mjs
             tools/stage-v36-navigation-budget.mjs
             tools/stage-v36-bettas.mjs
+            tools/stage-v36-combined.mjs
+            tools/recover-v36.py
+            tools/*.mjs
+            tools/*.py
+            docs/v36-source-manifest.json
+            recovery/v36/**
+            3d-lab/*.mjs

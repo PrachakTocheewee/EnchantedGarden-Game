@@ -1,6 +1,32 @@
-import {pondDepth,WATER_LEVEL,inHeadwater} from './forest-water-profile.js';
-const TAU=2*Math.PI;
-const palettes=[['Royal blue',0x2445ad,0x65b8e4,'veil'],['Crimson',0xb42539,0xf56a54,'halfmoon'],['Turquoise',0x258f92,0x61d8c9,'plakat'],['Copper',0x9c6947,0xe6b789,'plakat'],['Marble blue',0xe1e7ef,0x3048a0,'marble'],['Purple',0x71418b,0xcf8bd6,'veil'],['Koi mosaic',0xecc9a6,0xe55c31,'marble'],['Black orchid',0x242d39,0x5178ae,'crowntail'],['Pearl white',0xe6ece5,0xf7f2ef,'plakat'],['Rose',0xa24679,0xe7a4bd,'plakat'],['Ocean green',0x2d6e63,0x71bba3,'plakat'],['Gold',0xc49438,0xf0d478,'plakat'],['Lavender',0x9881b7,0xc5b9e4,'plakat'],['Steel blue',0x55758f,0x95bacd,'plakat'],['Orange',0xd26e30,0xf2a254,'plakat'],['Red marble',0xe8d6c3,0xb53542,'marble']];
-export const nativeBettaProfiles=Object.freeze(palettes.map(([name,body,fin,form],i)=>Object.freeze({id:'betta-'+(i+1),name,body,fin,form,sex:i<8?'male':'female',bodyLength:.045+(i%5)*.004})));
-export function nativeBettaPose(a,t,out={}){const phase=t*.23+a.phase;out.x=a.x+.18*Math.cos(phase);out.z=a.z+.11*Math.sin(phase);out.y=WATER_LEVEL-.14+.022*Math.sin(phase*1.7);out.heading=-Math.atan2(.11*Math.cos(phase),-.18*Math.sin(phase));return out;}
-export function nativeBettaAnchors(p){const out=[];for(let i=0;i<240&&out.length<16;i++){const angle=i*2.399963229728653,r=.79+(i%3)*.018,x=p[0]+p[2]*r*Math.cos(angle),z=p[1]+p[3]*r*Math.sin(angle);if(Math.cos(angle)<-.84||out.some(a=>Math.hypot(a.x-x,a.z-z)<1.05))continue;const a={x,z,phase:out.length*1.618,profile:nativeBettaProfiles[out.length]};let safe=true;for(let j=0;j<48;j++){const q=nativeBettaPose(a,(j*TAU/48-a.phase)/.23);if(pondDepth(q.x,q.z,p)<.26||pondDepth(q.x,q.z,p)>.95||inHeadwater(q.x,q.z,p,.5)){safe=false;break;}}if(safe)out.push(a);}if(out.length!==16)throw Error('Cannot place all 16 bettas in native pond');return out;}
+// Renderer-neutral Betta splendens habitat adapter.
+// V36 pond dimensions and flow are injected by the caller: never assume the
+// separate 600 m sanctuary blockout is the live runtime pond.
+import {bettaProfiles,bettaLocalPose} from './betta-habitat.mjs';
+const TAU=2*Math.PI,GOLDEN=2.399963229728653;
+export const nativeBettaProfiles=bettaProfiles;
+function validPond(p){return p&&[p.x,p.z,p.rx,p.rz,p.level].every(Number.isFinite)&&p.rx>0&&p.rz>0;}
+export function nativeBettaPose(anchor,seconds,out={}){
+ const pose=bettaLocalPose(anchor,seconds,anchor.index??0);
+ Object.assign(out,pose);return out;
+}
+export function nativeBettaAnchors({pond,depthAt,flowAt=()=>0,clearanceAt=()=>false,minDepth=.2,maxDepth=1,maxFlow=.22,minSeparation=1.05,territoryRadius=.6}={}){
+ if(!validPond(pond)||typeof depthAt!=='function'||typeof flowAt!=='function'||typeof clearanceAt!=='function')throw new TypeError('V36 pond profile, depthAt, flowAt and clearanceAt are required');
+ if(!(minDepth>=0&&maxDepth>minDepth&&minSeparation>0&&territoryRadius>0))throw new RangeError('invalid betta habitat limits');
+ const out=[];
+ for(let attempt=0;attempt<1200&&out.length<bettaProfiles.length;attempt++){
+  const angle=attempt*GOLDEN,r=.70+(attempt%8)*.025,x=pond.x+pond.rx*r*Math.cos(angle),z=pond.z+pond.rz*r*Math.sin(angle);
+  if(Math.hypot((x-pond.x)/pond.rx,(z-pond.z)/pond.rz)>.90||clearanceAt(x,z))continue;
+  const depth=depthAt(x,z),flow=flowAt(x,z);
+  if(!Number.isFinite(depth)||depth<minDepth||depth>maxDepth||!Number.isFinite(flow)||flow>maxFlow)continue;
+  if(out.some(a=>Math.hypot(a.x-x,a.z-z)<minSeparation))continue;
+  const index=out.length,profile=bettaProfiles[index],anchor={id:profile.id,index,x,z,y:pond.level-Math.min(.15,depth*.45),depth,territoryRadius,habitat:'sheltered-vegetated-margin',flow:'slow',profile};
+  let safe=true;
+  for(let j=0;j<64;j++){
+   const pose=bettaLocalPose(anchor,j*40/64,index),radius=Math.hypot((pose.x-pond.x)/pond.rx,(pose.z-pond.z)/pond.rz),d=depthAt(pose.x,pose.z),v=flowAt(pose.x,pose.z);
+   if(radius>=.94||!Number.isFinite(d)||d<minDepth||d>maxDepth||!Number.isFinite(v)||v>maxFlow||clearanceAt(pose.x,pose.z)){safe=false;break;}
+  }
+  if(safe)out.push(Object.freeze(anchor));
+ }
+ if(out.length!==bettaProfiles.length)throw new Error('V36 pond profile cannot safely fit all 16 bettas; placed '+out.length);
+ return Object.freeze(out);
+}

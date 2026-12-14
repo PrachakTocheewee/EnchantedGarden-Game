@@ -31,9 +31,30 @@ import {createPondMesh,pondHabitatAnchors} from '../3d-lab/central-pond-geometry
 import {sanctuaryBankSites} from '../3d-lab/sanctuary-bank-dressing.mjs';
 
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0xb6d4d0);
-scene.fog=new THREE.FogExp2(0xb6d4d0,.00165);
-const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,1500);
+scene.background=new THREE.Color(0xa9c8c5);
+scene.fog=new THREE.FogExp2(0xa9c8c5,.00112);
+// A continuous sky dome: zenith, horizon haze and sunlight share one gradient.
+const skyUniforms={uNight:{value:0},uSunDirection:{value:new THREE.Vector3(-180,300,110).normalize()}};
+const skyMaterial=new THREE.ShaderMaterial({
+ uniforms:skyUniforms,side:THREE.BackSide,depthWrite:false,depthTest:false,toneMapped:false,
+ vertexShader:`varying vec3 vSkyDirection;void main(){vSkyDirection=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+ fragmentShader:`varying vec3 vSkyDirection;uniform float uNight;uniform vec3 uSunDirection;
+ void main(){
+  vec3 d=normalize(vSkyDirection);float h=clamp(d.y*.5+.5,0.0,1.0);
+  vec3 zenith=vec3(.19,.39,.55);vec3 horizon=vec3(.66,.77,.75);
+  vec3 day=mix(horizon,zenith,smoothstep(.02,.78,h));
+  float haze=1.0-smoothstep(0.0,.34,abs(d.y));
+  day=mix(day,vec3(.76,.81,.76),haze*.24);
+  float sunGlow=pow(max(dot(d,normalize(uSunDirection)),0.0),18.0);
+  day+=vec3(.20,.15,.09)*sunGlow;
+  vec3 nightSky=mix(vec3(.035,.075,.12),vec3(.012,.025,.055),smoothstep(.12,.9,h));
+  vec3 color=mix(day,nightSky,uNight);
+  gl_FragColor=vec4(color,1.0);
+ }`
+});
+const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1400,40,28),skyMaterial);
+skyDome.renderOrder=-1000;scene.add(skyDome);
+const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,2200);
 camera.position.set(255,185,310);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);
@@ -49,7 +70,7 @@ function addMesh(g,m,parent=scene){const o=new THREE.Mesh(g,m);o.castShadow=true
 function sampleGround(x,z){return terrainHeight(x,z)}
 // Terrain is generated from the shared 600 m valley layout, not a flat placeholder.
 {
- const n=104,size=600,positions=[],uv=[],indices=[];
+ const n=200,size=valley.visibleHalf*2,positions=[],uv=[],indices[];
  for(let iz=0;iz<=n;iz++)for(let ix=0;ix<=n;ix++){
   const x=-size/2+size*ix/n,z=-size/2+size*iz/n;
   positions.push(x,sampleGround(x,z),z);uv.push(ix/n,iz/n);
@@ -107,6 +128,35 @@ function makeTree(x,z,type,scale=1,seed=1){
  }
  return group;
 }
+// Distant forest layers sit on the same extended valley terrain.
+ // Their silhouettes fade into the sky's horizon haze instead of ending at a hard backdrop.
+{
+ const pineGeo=new THREE.ConeGeometry(5.2,22,7),broadGeo=new THREE.IcosahedronGeometry(5.7,1);
+ const trunkGeo=new THREE.CylinderGeometry(.24,.48,10,6);
+ const pineMat=mat(0x3e5c4d,1),broadMat=mat(0x60765a,1),trunkMat=mat(0x514a3c,1);
+ const pines=new THREE.InstancedMesh(pineGeo,pineMat,110),broad=new THREE.InstancedMesh(broadGeo,broadMat,110),trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,220);
+ const dummy=new THREE.Object3D(),color=new THREE.Color();let pi=0,bi=0,ti=0;
+ const pineColors=[0x344f46,0x405e4d,0x496550],broadColors=[0x536b52,0x62795b,0x718366];
+ for(let layer=0;layer<3;layer++)for(let i=0;i<72;i++){
+  const angle=(i/72)*Math.PI*2+layer*.035;
+  const seed=(i*37+layer*91)%101/101;
+  const radius=405+layer*155+seed*34;
+  const x=Math.cos(angle)*radius*1.08,z=Math.sin(angle)*radius*.94,y=sampleGround(x,z);
+  const scale=1.35+seed*1.35,isPine=(i+layer*3)%5<3;
+  dummy.position.set(x,y+scale*5,z);dummy.rotation.set(0,angle,0);dummy.scale.setScalar(scale);dummy.updateMatrix();
+  trunks.setMatrixAt(ti++,dummy.matrix);
+  if(isPine){
+   dummy.position.set(x,y+scale*15,z);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();
+   pines.setMatrixAt(pi,dummy.matrix);color.setHex(pineColors[(i+layer)%pineColors.length]);pines.setColorAt(pi++,color);
+  }else{
+   dummy.position.set(x,y+scale*10,z);dummy.scale.set(1.25*scale,.88*scale,1.15*scale);dummy.updateMatrix();
+   broad.setMatrixAt(bi,dummy.matrix);color.setHex(broadColors[(i+layer)%broadColors.length]);broad.setColorAt(bi++,color);
+  }
+ }
+ pines.count=pi;broad.count=bi;trunks.count=ti;
+ pines.castShadow=false;broad.castShadow=false;trunks.castShadow=false;
+ scene.add(trunks,pines,broad);
+}
 const trees=[
  [-160,-150,'pine',2.8],[-120,-190,'pine',2.4],[-210,-65,'pine',2.1],[-190,80,'pine',2.5],[170,-170,'pine',2.8],[210,-80,'pine',2.2],[185,170,'pine',2.7],[-185,185,'pine',2.4],
  [-82,-145,'maple',2.2],[-130,-92,'sakura',1.9],[-40,-160,'ginkgo',2.2],[125,-135,'maple',2.3],[165,-85,'sakura',1.8],[100,145,'ginkgo',2.1],[-140,130,'willow',2.0],[145,70,'willow',1.8],
@@ -148,7 +198,7 @@ for(let i=0;i<24;i++){const a=-.15+i*.14,x=Math.cos(a)*112,z=26+Math.sin(a)*81+8
  const poolMist=new THREE.Mesh(new THREE.SphereGeometry(8,16,8),new THREE.MeshBasicMaterial({color:0xe4f3e8,transparent:true,opacity:.12}));poolMist.position.set(0,.5,bottom.z+2);poolMist.scale.set(2,.18,1);scene.add(poolMist);
 }
 // Day/night is a simple environment presentation control, not a gameplay clock.
-let night=false;document.querySelector('#day').onclick=()=>{night=!night;document.querySelector('#day').textContent=night?'Moonlight':'Daylight';scene.background.set(night?0x172c3d:0xb6d4d0);scene.fog.color.set(night?0x233a45:0xb6d4d0);sun.intensity=night?.32:2.4;fill.intensity=night?.75:.55;renderer.toneMappingExposure=night?.82:1.05;};
+let night=false;document.querySelector('#day').onclick=()=>{night=!night;document.querySelector('#day').textContent=night?'Moonlight':'Daylight';scene.background.set(night?0x172c3d:0xa9c8c5);scene.fog.color.set(night?0x233a45:0xa9c8c5);skyUniforms.uNight.value=night?1:0;sun.intensity=night?.32:2.4;fill.intensity=night?.75:.55;renderer.toneMappingExposure=night?.82:1.05;};
 const views=[{p:[255,185,310],look:[0,12,20]},{p:[170,115,245],look:[0,0,26]},{p:[0,82,220],look:[0,12,25]}];let view=0;let target=new THREE.Vector3(...views[0].look),drag=false,lastX=0,lastY=0,yaw=0,pitch=0;
 function setView(){const v=views[view];camera.position.set(...v.p);target.set(...v.look);camera.lookAt(target);}
 setView();document.querySelector('#camera').onclick=()=>{view=(view+1)%views.length;setView()};

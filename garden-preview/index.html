@@ -134,7 +134,7 @@ function makeTree(x,z,type,scale=1,seed=1){
  const pineGeo=new THREE.ConeGeometry(5.2,22,7),broadGeo=new THREE.IcosahedronGeometry(5.7,1);
  const trunkGeo=new THREE.CylinderGeometry(.24,.48,10,6);
  const pineMat=mat(0x3e5c4d,1),broadMat=mat(0x60765a,1),trunkMat=mat(0x514a3c,1);
- const pines=new THREE.InstancedMesh(pineGeo,pineMat,110),broad=new THREE.InstancedMesh(broadGeo,broadMat,110),trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,220);
+ const pines=new THREE.InstancedMesh(pineGeo,pineMat,216),broad=new THREE.InstancedMesh(broadGeo,broadMat,216),trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,216);
  const dummy=new THREE.Object3D(),color=new THREE.Color();let pi=0,bi=0,ti=0;
  const pineColors=[0x344f46,0x405e4d,0x496550],broadColors=[0x536b52,0x62795b,0x718366];
  for(let layer=0;layer<3;layer++)for(let i=0;i<72;i++){

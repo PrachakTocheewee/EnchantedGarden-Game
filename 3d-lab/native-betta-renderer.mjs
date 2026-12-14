@@ -29,7 +29,7 @@ function geometry(T,profile,phase){
  finally{eye.dispose();}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setAttribute('aBettaWave',new T.Float32BufferAttribute(wave,4));g.setIndex(indices);g.computeVertexNormals();smoothBettaSeam(g.attributes.normal.array,a.body.seam);g.computeBoundingSphere();g.boundingSphere.radius+=.02;return g;
 }
-export function buildNativeBettas(T,parent,anchors,{textureSize=128,onSelect=null}={}){
+export function buildNativeBettas(T,parent,anchors,{quality='Medium',textureSize=quality==='High'?128:quality==='Low'?64:96,onSelect=null}={}){
  if(!Array.isArray(anchors)||anchors.length!==nativeBettaProfiles.length)throw new Error('Exactly 16 validated V36 betta anchors are required');
  const group=new T.Group(),clock={value:0},fish=[];group.name='V36 native betta habitats';
  let disposed=false;
@@ -47,7 +47,7 @@ export function buildNativeBettas(T,parent,anchors,{textureSize=128,onSelect=nul
      shader.vertexShader='attribute vec4 aBettaWave;uniform float uBettaTime;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat t=aBettaWave.x,v=aBettaWave.y,ph=aBettaWave.z,L=aBettaWave.w;transformed.z+=L*(.065*pow(t,1.6)*sin(6.283*(2.1*uBettaTime-.72*t)+ph)+.041*v*v*sin(6.283*(2.7*uBettaTime-.85*v)+ph));');
     };
     material.customProgramCacheKey=()=> 'native-betta-wave-v2';
-    mesh=new T.Mesh(geometry(T,profile,i*1.618),material);mesh.name=profile.name;mesh.castShadow=true;mesh.receiveShadow=true;
+    mesh=new T.Mesh(geometry(T,profile,i*1.618),material);mesh.name=profile.name;mesh.castShadow=quality!=='Low';mesh.receiveShadow=quality!=='Low';
     mesh.userData={kind:'betta',species:'Betta splendens',profileId:profile.id,sex:profile.sex,onSelect:()=>onSelect?.(profile,anchor)};markAnimal(mesh,'betta',profile.name+' · '+profile.sex);
     group.add(mesh);fish.push({anchor,mesh,material,textures:maps.textures,pose:{}});
    }catch(e){material?.dispose();for(const t of maps.textures)t.dispose();throw e;}

@@ -8,6 +8,7 @@
 - Produces one merged draw mesh per fish. Fin/body motion uses one shared time uniform and a vertex attribute; no per-frame CPU vertex upload.
 - Uses explicit V36 pond callbacks (depthAt, flowAt, clearanceAt) so placement is based on the live pond profile rather than the separate 600 m sanctuary layout.
 - Marks fish through the original animal-reaction.js helper, so existing pointer picking and reaction pulses can be reused.
+- Uses quality-tier texture atlases (Low 64², Medium 96², High 128²) and disables fish shadow casting/receiving on Low.
 - Has disposal and optional selection metadata.
 
 ## V36 integration

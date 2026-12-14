@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Water Lab · Dragon Gate</title>
+<style>body{margin:0;background:#14343c;color:#fff;font:15px system-ui}nav{position:fixed;top:12px;left:12px;background:#102831cc;padding:10px;border-radius:12px}button{padding:8px;border:none;background:#d8eee6;border-radius:7px;margin:2px}canvas{display:block;touch-action:none}output{display:block}</style>
+<nav><button id="view">มุมกล้อง</button><button id="stress">มังกรจำลอง 0</button> แตะน้ำเพื่อสร้างคลื่น<output id="stats">Loading…</output></nav>
+<script type="module">
+import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import {valley} from '../3d-lab/valley-600-layout.mjs';
+import {createPondMesh} from '../3d-lab/central-pond-geometry.mjs';
+import {koiArticulation} from '../3d-lab/koi-native-swim.mjs';
+import {buildImpactPoints} from '../3d-lab/waterfall-impact-fx.mjs';
+import {lilyPadMesh,petalMesh,plantDetailGeometry} from '../3d-lab/native-pond-plant-detail.mjs';
+import {createWaterLab,sampleRoute} from './water.mjs';
+
+const stats=document.querySelector('output');
+window.addEventListener('error',e=>stats.textContent=e.message);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.055,1400);
+const renderer=new T.WebGLRenderer({antialias:true});
+document.body.append(renderer.domElement);
+scene.background=new T.Color(0xb9d7e0);
+scene.add(new T.HemisphereLight(0xfff6dd,0x668779,2));
+const sun=new T.DirectionalLight(0xffedcf,2);sun.position.set(7,14,2);scene.add(sun);
+function resize(){
+ renderer.setPixelRatio(devicePixelRatio);renderer.setSize(innerWidth,innerHeight);
+ cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();
+}
+resize();window.onresize=resize;
+const rocks=[{x:39,z:36,radius:1.4},{x:41,z:51,radius:2}];
+const lab=createWaterLab({rocks}),fx=buildImpactPoints(T,scene);
+const material=color=>new T.MeshStandardMaterial({color,roughness:.58});
+function mesh(g,m,parent=scene){
+ const obj=new T.Mesh(g,m);parent.add(obj);return obj;
+}
+for(const r of rocks){
+ const rock=mesh(new T.DodecahedronGeometry(r.radius,1),material(0x526058));
+ rock.position.set(r.x,-.75,r.z);
+}
+const res=await fetch('../3d-lab/shaders/sanctuary-water-optics.glsl');
+if(!res.ok)throw Error('Missing water shader');
+const optics=(await res.text()).replace('g+=koiWakeGradient(p,t);','g+=koiWakeGradient(p,t)+contact(p);');
+if(!optics.includes('+contact(p)'))throw Error('Water gradient contract changed');
+const time={value:0};
+const surface=new T.ShaderMaterial({
+ transparent:true,depthWrite:false,defines:{SANCTUARY_KOI_WAKE:1},
+ uniforms:{uRings:{value:lab.rings},uKoiWake:{value:lab.wakes},clock:time},
+ vertexShader:`varying vec3 w;
+ void main(){w=position;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+ fragmentShader:`varying vec3 w;
+ uniform float clock;
+ uniform vec4 uRings[8];
+ vec2 contact(vec2 p){
+  vec2 g=vec2(0.);
+  for(int i=0;i<8;i++){
+   vec4 r=uRings[i];
+   if(r.w<=0.)continue;
+   vec2 q=p-r.xy;
+   if(dot(q,q)>64.)continue;
+   float d=length(q),a=d-2.1*r.z;
+   g+=q/max(d,.01)*.12*r.w*exp(-5.*a*a)*cos(12.*a)*(1.-r.z/3.);
+  }
+  return g;
+ }
+ ${optics}
+ void main(){
+  vec3 v=normalize(cameraPosition-w);
+  vec3 c=waterRadiance(w.xz,v,clock,normalize(vec3(.5,1.,.15)),0.);
+  gl_FragColor=vec4(c,mix(.22,.63,1.-exp(-.35*pondD(w.xz)))+.32*pow(1.-clamp(v.y,0.,1.),4.));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+ }`});
+function pond(surface){
+ const data=createPondMesh({surface}),g=new T.BufferGeometry();
+ g.setAttribute('position',new T.BufferAttribute(data.positions,3));
+ g.setIndex(new T.BufferAttribute(data.indices,1));g.computeVertexNormals();return g;
+}
+mesh(pond(false),material(0x427e73));
+const water=mesh(pond(true),surface);
+water.renderOrder=1;
+// Sample the water draw only. Never wait for a pending GPU result.
+const gl=renderer.getContext(),timer=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+let pending=null,active=false,gpu='—';
+water.onBeforeRender=()=>{
+ if(!timer)return;
+ if(pending){
+  if(!gl.getQueryParameter(pending,gl.QUERY_RESULT_AVAILABLE))return;
+  gpu=gl.getParameter(timer.GPU_DISJOINT_EXT)?'—':(gl.getQueryParameter(pending,gl.QUERY_RESULT)/1e6).toFixed(2);
+  gl.deleteQuery(pending);pending=null;
+ }
+ if(gl.getQuery(timer.TIME_ELAPSED_EXT,gl.CURRENT_QUERY))return;
+ pending=gl.createQuery();
+ if(pending){gl.beginQuery(timer.TIME_ELAPSED_EXT,pending);active=true;}
+};
+water.onAfterRender=()=>{
+ if(active){gl.endQuery(timer.TIME_ELAPSED_EXT);active=false;}
+};
+
+for(const route of valley.routes){
+ const fall=route===valley.waterfall;
+ const g=new T.PlaneGeometry(1,1,1,96),attr=g.attributes.position;
+ let length=0,prev;
+ for(let i=0;i<=96;i++){
+  const u=i/96,p=sampleRoute(route,u);
+  if(prev)length+=Math.hypot(p.x-prev.x,p.y-prev.y,p.z-prev.z);
+  prev=p;
+  for(let j=0;j<2;j++){
+   const offset=(j-.5)*route.width;
+   attr.setXYZ(2*i+j,p.x-offset*Math.sin(p.heading),p.y+.018,p.z+offset*Math.cos(p.heading));
+   g.attributes.uv.setXY(2*i+j,offset,length);
+  }
+ }
+ mesh(g,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{clock:time,speed:{value:fall?8:1.2}},
+ vertexShader:`varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 q;uniform float clock,speed;
+ void main(){
+  float t=q.y-clock*speed;
+  float f=sin(3.2*q.x+.53*t+sin(1.2*q.x+.8*t))+sin(7.6*q.x+.97*t)+sin(q.x+1.9*t);
+  float foam=smoothstep(.3,2.8,f)*(speed > 4.0 ? .93 : .23);
+  gl_FragColor=vec4(mix(vec3(.035,.23,.22),vec3(.8,.95,1.),foam),1.);
+  #include <colorspace_fragment>
+ }`}));
+}
+
+const pad=plantDetailGeometry(T,lilyPadMesh()),petal=plantDetailGeometry(T,petalMesh());
+const pink=material(0xfdb7b8);pink.side=T.DoubleSide;
+const leaves=[0x458752,0x688d41,0x347554].map(material);
+for(const m of leaves)m.side=T.DoubleSide;
+const plants=[];
+for(let i=0;i<18;i++){
+ const plant=new T.Group();scene.add(plant);plants.push(plant);
+ const a=i*2.4,r=.45*Math.sqrt(i);
+ plant.position.set(37+r*Math.sin(a),.025+i*.001,34+r*Math.cos(a));
+ const leaf=mesh(pad,leaves[i%3],plant);
+ leaf.scale.set(.18+i%4*.045,.14,.23+i%3*.04);leaf.rotation.y=a;
+ if(i%5===0)for(let j=0;j<14;j++){
+  const b=j*2.4,fl=mesh(petal,pink,plant);
+  fl.scale.set(.105,.1,.047);fl.rotation.order='YXZ';
+  fl.rotation.y=-b;fl.rotation.z=.2+j*.055;
+  fl.position.set(.075*Math.cos(b),.1,.075*Math.sin(b));
+ }
+}
+const sphere=new T.SphereGeometry(1,24,14);
+const bodies=lab.fish.map((f,i)=>{
+ const root=new T.Group(),p=f.profile;scene.add(root);root.scale.setScalar(p.scale);
+ const body=material(p.base),fin=material(p.patch);
+ body.onBeforeCompile=shader=>{
+  shader.uniforms.patch={value:new T.Color(p.patch)};
+  shader.uniforms.seed={value:i+1};
+  shader.vertexShader='varying vec3 localP;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalP=position;');
+  shader.fragmentShader='uniform vec3 patch;uniform float seed;varying vec3 localP;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+  float m=sin(localP.x*(5.+seed*.48)+seed+sin(localP.z*4.))+cos(localP.y*6.+seed);
+  if(seed==10.)m=1.-length(localP.xz-vec2(.62,0.))*2.;
+  diffuseColor.rgb=mix(diffuseColor.rgb,patch,smoothstep(.38,.45,m));`);
+ };
+ const trunk=mesh(sphere,body,root);trunk.scale.set(.37,.124,.114);
+ const tail=mesh(sphere,fin,root);tail.scale.set(.108*p.fin,.109,.021);tail.position.x=-.385;
+ const fins=[-1,1].map(sign=>{
+  const wing=mesh(sphere,fin,root);wing.position.set(.08,-.045,.12*sign);wing.scale.set(.085,.014,.086);
+  const eye=mesh(sphere,material(0x141312),root);eye.scale.setScalar(.018);eye.position.set(.267,.036,.076*sign);return wing;
+ });
+ return {root,trunk,tail,fins,pose:{}};
+});
+const ray=new T.Raycaster(),pointer=new T.Vector2();
+renderer.domElement.onpointerdown=e=>{
+ pointer.set(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight);
+ ray.setFromCamera(pointer,cam);
+ const hit=ray.intersectObject(water)[0];
+ if(hit)lab.touch(hit.point.x,hit.point.z);
+};
+let view=0,dragons=0;
+document.querySelector('#view').onclick=()=>view=(view+1)%3;
+document.querySelector('#stress').onclick=e=>{
+ dragons=(dragons+1)%4;e.target.textContent='มังกรจำลอง '+dragons;
+};
+const settings={quality:'High',morph:false};
+let last=performance.now(),frames=0,start=last,cpu=0,beat=-1;
+renderer.setAnimationLoop(now=>{
+ const dt=Math.min(.25,(now-last)/1000);last=now;
+ const t=time.value+=dt,f=lab.fish[0];
+ if(view===0){cam.position.set(f.x+2,1.55,f.z+2);cam.lookAt(f.x,-.45,f.z);}
+ if(view===1){cam.position.set(0,205,35);cam.lookAt(0,0,15);}
+ if(view===2){cam.position.set(13,2,-20);cam.lookAt(0,9,-58);}
+ const begin=performance.now();
+ if(beat!==Math.floor(t*1.4)){
+  beat=Math.floor(t*1.4);
+  for(let i=0;i<dragons;i++)lab.touch(f.x+Math.cos(t+i*2)*2,f.z+Math.sin(t+i*2)*2,'dragon');
+ }
+ lab.update(dt,cam.position);
+ cpu+=performance.now()-begin;
+ for(let i=0;i<bodies.length;i++){
+  const q=lab.fish[i],{root,trunk,tail,fins,pose}=bodies[i];
+  root.position.set(q.x,q.y,q.z);root.rotation.set(q.roll,-q.heading,q.pitch,'YZX');
+  koiArticulation(q,.76,pose);
+  trunk.rotation.y=pose.yaw*.25;tail.position.z=pose.lateral;tail.rotation.y=pose.tailYaw;
+  fins[0].rotation.x=pose.pectoralLeft;fins[1].rotation.x=-pose.pectoralRight;
+ }
+ plants.forEach((p,i)=>{
+  p.rotation.x=.046*Math.sin(t*1.6+i*.7);p.rotation.z=.04*Math.cos(t+i);
+  p.position.x+=dt*.028*Math.cos(t*.8+i);
+ });
+ fx.update(t,settings);
+ renderer.render(scene,cam);frames++;
+ if(now-start>=1000){
+  stats.textContent=(frames*1000/(now-start)).toFixed(1)+' FPS · '+((now-start)/frames).toFixed(1)+' ms/frame · koi '+(cpu/frames).toFixed(2)+' ms · '+renderer.info.render.calls+' draws · water GPU '+gpu+' ms';
+  start=now;frames=0;cpu=0;
+ }
+});
+</script></html>

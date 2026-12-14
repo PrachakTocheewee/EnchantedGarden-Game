@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {nativeBettaAnchors} from '../3d-lab/native-betta-habitat.mjs';
 import {buildNativeBettas} from '../3d-lab/native-betta-renderer.mjs';
+import {reactAnimal,reactionPulse} from '../3d-lab/animal-reaction.js';
 const pond={x:0,z:-1,rx:9.2,rz:6,level:0},radius=(x,z)=>Math.hypot(x/9.2,(z+1)/6);
 const anchors=nativeBettaAnchors({pond,depthAt:(x,z)=>1.8*Math.max(0,1-radius(x,z)**2),flowAt:()=>0,clearanceAt:()=>false});
 class Attr{constructor(array,itemSize){this.array=array;this.itemSize=itemSize;this.needsUpdate=false;}}
@@ -22,6 +23,7 @@ test('fin shader uses shared time uniform and preserves the fish rest transform'
  assert.equal(shader.uniforms.uBettaTime.value,0);assert.match(shader.vertexShader,/aBettaWave/);assert.match(shader.vertexShader,/transformed\.z/);
  result.update(3.25);assert.equal(shader.uniforms.uBettaTime.value,3.25);for(const m of result.group.children)assert.ok([m.position.x,m.position.y,m.position.z,m.rotation.y].every(Number.isFinite));
 });
+test('fish are selectable through the original animal reaction system',()=>{const parent=new Group(),result=buildNativeBettas(T,parent,anchors),first=result.group.children[0],base=anchors[0];assert.equal(first.userData.animal.kind,'betta');assert.equal(first.userData.animal.label,first.name+' · '+anchors[0].profile.sex);assert.equal(reactAnimal(first,0),true);assert.ok(reactionPulse(first,.5)>0);const expectedY=base.y+.018*Math.sin((.5*.16+base.index*1.618)*.9);result.update(.5);assert.ok(first.position.y>expectedY);result.dispose();});
 test('selection metadata identifies fish and dispose releases geometry/material/textures',()=>{
  let selected=null;const parent=new Group(),result=buildNativeBettas(T,parent,anchors,{onSelect:(profile,anchor)=>selected={profile,anchor}});
  const first=result.group.children[0];first.userData.onSelect();assert.equal(selected.profile.id,first.userData.profileId);assert.equal(selected.anchor.id,first.userData.profileId);

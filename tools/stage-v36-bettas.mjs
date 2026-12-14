@@ -30,7 +30,7 @@ export function stageBettas(root,{apply=false}={}){
  if(!existsSync(backup))throw Error('Run exact V36 navigation staging first; garden.js.v36-original is missing');
  const original=readFileSync(backup),current=readFileSync(garden,'utf8');
  if(sha(original)!==hashes['garden.js']||current!==patchGarden(original.toString('utf8')))throw Error('V36 garden.js is not the verified navigation-staged source');
- for(const n of ['realistic-water.js','forest-water-profile.js','animal-reaction.js'])if(sha(readFileSync(resolve(dir,n)))!==hashes[n])throw Error('Not exact V36 source: '+n);
+ if(sha(readFileSync(resolve(dir,'realistic-water.js.v36-original')))!==hashes['realistic-water.js'])throw Error('Not exact V36 original water source');\n for(const n of ['forest-water-profile.js','animal-reaction.js'])if(sha(readFileSync(resolve(dir,n)))!==hashes[n])throw Error('Not exact V36 source: '+n);
  const next=patchV36Bettas(current),staged=modules.map(n=>({name:n,source:resolve(lab,n),target:resolve(dir,n)}));
  for(const f of staged){readFileSync(f.source);if(existsSync(f.target)&&!readFileSync(f.target).equals(readFileSync(f.source)))throw Error('Conflicting V36 module: '+f.name);}
  const gardenBackup=resolve(dir,'garden.js.pre-betta'),created=[];

@@ -86,4 +86,4 @@ export function aquaticSites({layout=valley,seed=20261213,quality='High'}={}){
  return out;
 }
 // Stable displacement for a later GPU plant shader; no CPU vertex rebuild.
-export function aquaticSway(height,t,phase){return .035*sat(height)**2*Math.sin(t*1.2+phase);}
+export function aquaticSway(height,t,phase){const h=sat(height);if(h===0)return 0;return .035*h*h*Math.sin(t*1.2+phase);}

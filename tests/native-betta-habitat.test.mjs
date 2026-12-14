@@ -28,3 +28,5 @@ test('requires real depth, flow and clearance callbacks; rejects unsuitable pond
  assert.throws(()=>nativeBettaAnchors({pond,depthAt:()=>0,flowAt,clearanceAt}),/cannot safely fit/);
  assert.throws(()=>nativeBettaAnchors({pond:{...pond,rx:0},depthAt,flowAt,clearanceAt}),/required/);
 });
+
+test('anchors and reused species profiles are immutable',()=>{const a=anchors();assert.ok(Object.isFrozen(a));assert.ok(a.every(Object.isFrozen));assert.ok(nativeBettaProfiles.every(Object.isFrozen));assert.ok(nativeBettaProfiles.every(p=>p.bodyLength>=.045&&p.bodyLength<=.061));});

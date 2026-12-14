@@ -1,0 +1,248 @@
+<!doctype html><meta charset="utf-8"><title>04 · Guardian materials</title>
+<style>body{background:#101922;color:#e7dcc1;font:15px system-ui;margin:2em}button,select,input{padding:.5em;margin:.3em}canvas{max-width:100%}a{color:#84ded6;margin-right:1em}pre{white-space:pre-wrap}</style>
+<h2>Guardian materials · 04</h2>
+<select id="variant"></select><input type="file" accept=".glb" id="mesh">
+<button id="build">Bake 2K</button><button id="check">UV checker</button>
+<p>Self-contained GLB · Assign material slots below, then bake. Drag to orbit. Download each map and configuration.</p>
+<div id="slots"></div><pre id="report"></pre><div id="downloads"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+// UV convention: U around torso, increasing image Y from head to tail.
+// Base and emission are sRGB. ORM and tangent +Y normals are linear.
+const profiles = [
+ // name, base, rim, columns, rows (even), arch, roughness, crest metal, motif
+ ['Crimson','a73240','ffab82',24,32,.60,.46,.12,0],
+ ['Celestial Flame','d34b25','ffda76',20,36,.72,.39,.16,1],
+ ['Yin Yang','242539','f4f1ff',26,28,.38,.36,.11,2],
+ ['Azure','287caa','80faf0',28,38,.46,.32,.13,3],
+ ['Wind','65ac91','d3ffe2',18,32,.67,.49,.05,4],
+ ['Platinum','90adba','f2ffff',32,36,.31,.29,.49,5],
+ ['Golden Emperor','b37523','ffeaa1',18,26,.50,.34,.43,6],
+ ['Storm','484882','bacaff',22,32,.57,.41,.24,7],
+ ['Frost','92bfda','f4ffff',30,42,.55,.26,.08,8],
+ ['Abyss','442963','d291ff',16,30,.70,.44,.15,9],
+ ['Autumn','a5532e','ffcc66',23,34,.66,.51,.09,10],
+ ['Jade','338266','b2f786',24,30,.42,.33,.10,11],
+ ['Solar','cc712e','ffe59b',20,28,.54,.44,.31,12],
+ ['Lunar','697fb0','d2faff',29,36,.34,.32,.12,13]
+]
+const size=2048, tau=Math.PI*2
+const clamp=x=>Math.max(0,Math.min(1,x))
+const rgb=s=>[0,2,4].map(k=>parseInt(s.slice(k,k+2),16))
+function noise(x,y,k){
+ let a=Math.imul(x,1597334677)^Math.imul(y,3812015801)^Math.imul(k+1,1013904223)
+ a=Math.imul(a^(a>>>16),0x45d9f3b)
+ return ((a^(a>>>16))>>>0)/4294967296
+}
+function config(k){
+ const [name,base,rim]=profiles[k],moon=k===13
+ const hair={color:'#'+rim,roughness:.78,sheen:.85,sheenColor:'#'+rim,sheenRoughness:.65,
+  ...(moon?{transparent:true,opacity:.88,depthWrite:false}:{})}
+ return {name,resolution:size,uv:'U circumference, V head to tail',normal:'glTF tangent +Y',
+  channels:{base:'sRGB',normal:'linear',orm:'linear R AO G roughness B metallic',emission:'sRGB'},
+  slots:{
+   scales:{roughness:1,metalness:1,emissive:'#ffffff',emissiveIntensity:.34,
+    ...(moon?{iridescence:.78,iridescenceIOR:1.35,iridescenceThicknessRange:[180,480]}:{}),
+    ...(k===12?{clearcoat:.19,clearcoatRoughness:.36}:{})},
+   horn:{color:'#'+rim,roughness:.43,clearcoat:.12},
+   claw:{color:'#'+base,roughness:.28,clearcoat:.33},
+   eye:{color:'#'+rim,roughness:.12,clearcoat:1,emissive:'#'+base,emissiveIntensity:.42},
+   whisker:{color:'#'+rim,roughness:.57,sheen:.35,sheenColor:'#'+rim},
+   mane:hair,tuft:{...hair,roughness:.71}
+  }}
+}
+function bake(index,n=size){
+ const [name,base,rim,C,R,arch,rough,metal,k]=profiles[index]
+ const A=rgb(base),B=rgb(rim),length=n*n
+ const maps=Array.from({length:4},()=>new Uint8ClampedArray(length*4))
+ const [color,normal,orm,light]=maps,H=new Float32Array(length)
+ for(let y=0;y<n;y++){
+  const v=y/n, t=v*R+.18*Math.sin(tau*v),wave=Math.sin(3*tau*v)
+  for(let x=0;x<n;x++){
+   const u=x/n,p=y*n+x,i=p*4
+   const s=u*C+.15*Math.sin(tau*u*4+wave)
+   let d,a,q
+   // Choose the first overlapping lip covering this pixel.
+   for(let row=Math.floor(t)-1;;row++){
+    const j=Math.floor(s+.5*(row&1))
+    q=noise((j+C)%C,(row+R)%R,k)
+    a=Math.abs(s+.5*(row&1)-j-.5)*2
+    d=row+1+arch*(1-a**(1.35+q))*(.84+.16*q)-t
+    if(d>=0)break
+   }
+   const grain=noise(x,y,k)-.5,edge=Math.exp(-d*12),ridge=Math.exp(-((d-.09)**2)*210)
+   const vein=Math.cos(16*a+4*d),arc=Math.cos(19*d),spine=Math.exp(-a*a*70)
+   let motif
+   switch(k){
+    case 0: motif=spine+.2*arc;break
+    case 1: motif=.5+.5*Math.sin(13*a+7*d+wave);break
+    case 2: motif=clamp(.5+8*Math.sin(tau*u+wave));break
+    case 3: motif=.5+.5*Math.cos(8*d+wave);break
+    case 4: motif=.5+.5*Math.sin(tau*u*3+3*wave);break
+    case 5: motif=Math.round(a*3)/3;break
+    case 6: motif=Math.abs(arc)*ridge+spine;break
+    case 7: motif=clamp(1-14*Math.abs(a-Math.abs(Math.sin(7*d))));break
+    case 8: motif=Math.max(spine,Math.cos(20*(a+d))**8);break
+    case 9: motif=Math.exp(-24*(a*a+(d-.32)**2));break
+    case 10: motif=spine+.5*Math.cos(26*d-10*a)**6;break
+    case 11: motif=.5+.5*Math.sin(9*d+vein+q*4);break
+    case 12: motif=.45+.32*vein+.23*Math.cos(56*a+6*d);break
+    case 13: motif=Math.exp(-80*(d-.22-.32*a*a)**2);break
+   }
+   const mix=clamp(.12+.18*q+.43*ridge+(k===2?.95:.39)*motif)
+   const pore=grain*(k===12?.09:.055)
+   H[p]=.38*(1-a*a)+.16*ridge-.42*edge+.07*motif+pore
+   const glow=([1,7,9,12,13].includes(k)?clamp((motif-.68)*3)*ridge:0)
+   for(let b=0;b<3;b++){
+    color[i+b]=(A[b]+mix*(B[b]-A[b]))*(.88+.14*q-.38*edge+pore)
+    light[i+b]=B[b]*glow
+   }
+   orm[i]=255*(1-.62*edge-.12*a*a)
+   orm[i+1]=255*clamp(rough+.18*edge-.1*ridge+.12*(q-.5)+pore)
+   orm[i+2]=255*metal*clamp(.04+.8*ridge+.15*motif)
+   color[i+3]=normal[i+3]=orm[i+3]=light[i+3]=255
+  }
+ }
+ for(let p=0;p<length;p++){
+  const x=p%n,l=p-(x?1:1-n),r=p+(x===n-1?1-n:1)
+  const dx=2*(H[l]-H[r]),dy=-2*(H[(p+n)%length]-H[(p+length-n)%length])
+  const scale=127.5/Math.hypot(dx,dy,1)
+  normal[4*p]=127.5+dx*scale
+  normal[4*p+1]=127.5+dy*scale
+  normal[4*p+2]=127.5+scale
+ }
+ return maps
+}
+
+const $=id=>document.getElementById(id)
+profiles.forEach(([name],i)=>$('variant').add(new Option(name,i)))
+$('variant').value='12'
+const renderer=new T.WebGLRenderer({antialias:true})
+renderer.setSize(960,540)
+renderer.toneMapping=T.ACESFilmicToneMapping
+document.body.append(renderer.domElement)
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,16/9,.01,100)
+scene.background=new T.Color(0x233040)
+scene.environment=new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture
+const orbit=new OrbitControls(camera,renderer.domElement)
+camera.position.z=5
+renderer.setAnimationLoop(()=>{orbit.update();renderer.render(scene,camera)})
+let root,rows=[],textures=[],materials=[],urls=[]
+function audit(g){
+ const {position:p,uv,normal}=g.attributes
+ if(!uv||!normal)return 'Missing UV or normal'
+ let bad=0,stretch=0,inverted=0
+ const vec=(a,i)=>new T.Vector3().fromBufferAttribute(a,i)
+ for(let j=0;j<(g.index?.count??p.count);j+=3){
+  const [a,b,c]=[0,1,2].map(i=>g.index?g.index.getX(j+i):j+i)
+  const u=uv.getX(b)-uv.getX(a),v=uv.getY(b)-uv.getY(a)
+  const s=uv.getX(c)-uv.getX(a),t=uv.getY(c)-uv.getY(a)
+  const x=vec(p,b).sub(vec(p,a)),y=vec(p,c).sub(vec(p,a))
+  const cross=x.clone().cross(y)
+  if(cross.dot(vec(normal,a).add(vec(normal,b)).add(vec(normal,c)))<0)inverted++
+  if(Math.abs(u*t-v*s)<1e-12||!cross.lengthSq()){bad++;continue}
+  const du=x.clone().multiplyScalar(t).addScaledVector(y,-v)
+  const dv=y.clone().multiplyScalar(u).addScaledVector(x,-s)
+  // Singular value ratio r satisfies r + 1/r = trace / area.
+  if(du.lengthSq()+dv.lengthSq()>3.33333334*du.cross(dv).length())stretch++
+ }
+ return 'Degenerate '+bad+' | stretch >3x '+stretch+' | opposing normals '+inverted
+}
+$('mesh').onchange=async event=>{
+ try{
+ const file=event.target.files[0]
+ if(!file)return
+ const gltf=await new GLTFLoader().parseAsync(await file.arrayBuffer(),'')
+ if(root)scene.remove(root)
+ root=gltf.scene
+ scene.add(root)
+ const box=new T.Box3().setFromObject(root)
+ const factor=2.8/box.getSize(new T.Vector3()).length()
+ root.position.sub(box.getCenter(new T.Vector3())).multiplyScalar(factor)
+ root.scale.multiplyScalar(factor)
+ rows=[]
+ $('slots').replaceChildren()
+ $('report').textContent=''
+ root.traverse(obj=>{
+  if(!obj.isMesh)return
+  $('report').textContent+=obj.name+' '+audit(obj.geometry)+'\n'
+  const multi=Array.isArray(obj.material)
+  ;[obj.material].flat().forEach((original,i)=>{
+   const label=obj.name+' / '+original.name
+   const select=document.createElement('select')
+   for(const key of ['original',...Object.keys(config(0).slots)])select.add(new Option(key,key))
+   const match=/horn|claw|nail|eye|whisker|mane|tuft|scale|body/i.exec(original.name||obj.name)
+   if(match)select.value=({nail:'claw',scale:'scales',body:'scales'})[match[0].toLowerCase()]||match[0].toLowerCase()
+   $('slots').append(label,select,document.createElement('br'))
+   rows.push({label,select,original,set:m=>{if(multi)obj.material[i]=m;else obj.material=m}})
+  })
+ })
+ }catch(err){$('report').textContent=String(err)}
+}
+function link(name,blob){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(blob)
+ urls.push(a.href)
+ a.download=a.textContent=name
+ $('downloads').append(a)
+}
+function texture(canvas,srgb){
+ const tex=new T.CanvasTexture(canvas)
+ tex.flipY=false
+ tex.wrapS=tex.wrapT=T.RepeatWrapping
+ if(srgb)tex.colorSpace=T.SRGBColorSpace
+ textures.push(tex)
+ return tex
+}
+async function renderMaps(check){
+ $('build').disabled=$('check').disabled=true
+ try{
+ rows.forEach(r=>r.set(r.original))
+ for(const resource of [...textures,...materials])resource.dispose()
+ textures=[];materials=[]
+ urls.forEach(url=>URL.revokeObjectURL(url))
+ urls=[];$('downloads').replaceChildren()
+ const k=+$('variant').value,cfg=config(k)
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=size
+ const ctx=canvas.getContext('2d')
+ if(check){
+  for(let j=0;j<32;j++)for(let i=0;i<32;i++){
+   ctx.fillStyle=(i+j)%2?'#daf7ef':'#296080'
+   ctx.fillRect(i*64,j*64,64,64)
+   ctx.fillStyle='#ed7937';ctx.font='16px monospace'
+   ctx.fillText(i+','+j,i*64+3,j*64+32)
+  }
+  const mat=new T.MeshBasicMaterial({map:texture(canvas,true)})
+  materials.push(mat)
+  rows.forEach(r=>r.set(mat))
+  return
+ }
+ const maps=bake(k)
+ const tex=[]
+ for(const [i,key] of ['base','normal','orm','emission'].entries()){
+  const sheet=canvas.cloneNode()
+  sheet.getContext('2d').putImageData(new ImageData(maps[i],size,size),0,0)
+  tex.push(texture(sheet,i===0||i===3))
+  link(cfg.name+'-'+key+'.png',await new Promise(resolve=>sheet.toBlob(resolve)))
+ }
+ cfg.bindings=rows.map(r=>[r.label,r.select.value])
+ link(cfg.name+'.json',new Blob([JSON.stringify(cfg,null,2)],{type:'application/json'}))
+ const [map,normalMap,orm,emissiveMap]=tex
+ const slots={}
+ for(const [key,params] of Object.entries(cfg.slots)){
+  slots[key]=new T.MeshPhysicalMaterial({...params,...(key==='scales'?{
+   map,normalMap,aoMap:orm,roughnessMap:orm,metalnessMap:orm,emissiveMap
+  }:{})})
+  materials.push(slots[key])
+ }
+ rows.forEach(r=>r.set(slots[r.select.value]||r.original))
+ }finally{$('build').disabled=$('check').disabled=false}
+}
+$('build').onclick=()=>renderMaps(false)
+$('check').onclick=()=>renderMaps(true)
+</script>

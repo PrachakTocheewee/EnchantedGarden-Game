@@ -49,4 +49,5 @@ jobs:
             tools/*.py
             docs/v36-source-manifest.json
             recovery/v36/**
+            patches/v36/**
             3d-lab/*.mjs

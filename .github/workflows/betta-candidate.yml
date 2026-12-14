@@ -51,3 +51,5 @@ jobs:
             recovery/v36/**
             patches/v36/**
             3d-lab/*.mjs
+            tests/v36-basin-optics.test.mjs
+            tests/v36-water-optics.test.mjs

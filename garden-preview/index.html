@@ -59,12 +59,15 @@ function sampleGround(x,z){return terrainHeight(x,z)}
  const terrain=addMesh(g,groundMat);terrain.receiveShadow=true;
 }
 // Meadow patches soften the terrain and frame the paths.
-const meadowGeo=new THREE.CircleGeometry(1,32);
+const meadowGeo=new THREE.CircleGeometry(1,32),meadowItems=[];
 for(let i=0;i<180;i++){
  const a=i*2.399,r=55+Math.sqrt(i)*13,x=Math.cos(a)*r,z=Math.sin(a)*r+20;
  if(pondRadius(x,z)<1.16)continue;
- const patch=addMesh(meadowGeo,grassMat);patch.rotation.x=-Math.PI/2;patch.scale.set(5+(i%5)*2,3+(i%4)*1.6,1);patch.position.set(x,sampleGround(x,z)+.12,z);patch.castShadow=false;
+ meadowItems.push({x,z,sx:5+(i%5)*2,sz:3+(i%4)*1.6});
 }
+const meadowBatch=new THREE.InstancedMesh(meadowGeo,grassMat,meadowItems.length),meadowDummy=new THREE.Object3D();
+meadowItems.forEach((p,i)=>{meadowDummy.position.set(p.x,sampleGround(p.x,p.z)+.12,p.z);meadowDummy.rotation.x=-Math.PI/2;meadowDummy.scale.set(p.sx,p.sz,1);meadowDummy.updateMatrix();meadowBatch.setMatrixAt(i,meadowDummy.matrix)});
+meadowBatch.receiveShadow=true;scene.add(meadowBatch);
 // Central pond uses the existing depth-aware geometry.
 {
  const data=createPondMesh({surface:false,rings:54,segments:160});
@@ -111,12 +114,15 @@ const trees=[
 ];
 trees.forEach((t,i)=>makeTree(t[0],t[1],t[2],t[3],i*.61));
 // Smaller shrubs and wildflower dots create foreground depth.
-const flowerGeo=new THREE.SphereGeometry(.12,6,5),flowerMats=[mat(0xf0c7d0),mat(0xe8d98d),mat(0xe6e5dc),mat(0xb8a6d7)];
+const flowerGeo=new THREE.SphereGeometry(.12,6,5),flowerMats=[mat(0xf0c7d0),mat(0xe8d98d),mat(0xe6e5dc),mat(0xb8a6d7)],flowerItems=[];
 for(let i=0;i<950;i++){
  const a=i*2.399,r=45+Math.sqrt(i)*4.1,x=Math.cos(a)*r,z=Math.sin(a)*r+20;
  if(pondRadius(x,z)<1.13)continue;
- const f=addMesh(flowerGeo,flowerMats[i%4]);f.position.set(x,sampleGround(x,z)+.3,z);f.scale.set(.8,1.2,.8);f.castShadow=false;
+ flowerItems.push({x,z,color:flowerMats[i%4].color});
 }
+const flowerBatch=new THREE.InstancedMesh(flowerGeo,flowerMats[0],flowerItems.length),flowerDummy=new THREE.Object3D(),flowerColor=new THREE.Color();
+flowerItems.forEach((p,i)=>{flowerDummy.position.set(p.x,sampleGround(p.x,p.z)+.3,p.z);flowerDummy.scale.set(.8,1.2,.8);flowerDummy.updateMatrix();flowerBatch.setMatrixAt(i,flowerDummy.matrix);flowerColor.copy(p.color);flowerBatch.setColorAt(i,flowerColor)});
+flowerBatch.castShadow=false;scene.add(flowerBatch);
 // Curving pale stone garden paths.
 function path(points,width=4){
  for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),angle=Math.atan2(dx,dz),steps=Math.ceil(len/3);

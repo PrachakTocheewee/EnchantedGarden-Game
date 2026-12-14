@@ -3,10 +3,10 @@ on:
   push:
     branches: [feature/forest-blockout]
     paths:
-      - '3d-lab/betta-*.mjs'
-      - '3d-lab/native-betta-*.mjs'
-      - 'tests/*betta*.mjs'
-      - 'tests/*betta*.js'
+      - '3d-lab/**'
+      - 'tests/**'
+      - 'tools/**'
+      - 'package.json'
       - '.github/workflows/betta-candidate.yml'
   workflow_dispatch:
 permissions:

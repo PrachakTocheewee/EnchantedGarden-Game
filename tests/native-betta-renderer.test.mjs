@@ -14,10 +14,11 @@ class Mesh{constructor(geometry,material){Object.assign(this,{geometry,material,
 class Sphere{constructor(){this.attributes={position:new Attr(new Float32Array([-.5,0,0,.5,0,0,0,.5,0]),3),uv:new Attr(new Float32Array([0,0,1,0,.5,1]),2)};this.index={array:new Uint16Array([0,1,2])};}dispose(){this.disposed=true;}}
 const T={Color,BufferGeometry:Geometry,Float32BufferAttribute:Attr,SphereGeometry:Sphere,DataTexture:Texture,MeshStandardMaterial:Material,Group,Mesh,RGBAFormat:1,SRGBColorSpace:2,NoColorSpace:0,ClampToEdgeWrapping:1,LinearFilter:2,LinearMipmapLinearFilter:3,DoubleSide:2};
 test('builds one textured draw mesh per fish with body and fin atlas',()=>{
- const parent=new Group(),result=buildNativeBettas(T,parent,anchors);
+ const parent=new Group(),result=buildNativeBettas(T,parent,anchors,{quality:'High'});
  assert.equal(result.count,16);assert.equal(parent.children.length,1);assert.equal(result.group.children.length,16);
  for(const m of result.group.children){assert.ok(m.geometry.attributes.position.array.length>0);assert.ok(m.geometry.attributes.uv.array.length>0);assert.equal(m.userData.kind,'betta');assert.ok(m.castShadow&&m.receiveShadow);assert.ok(m.material.map.image.width===128&&m.material.map.image.height===256);assert.ok(m.material.bumpMap&&m.material.roughnessMap);}
 });
+test('graphics tiers bound betta texture and shadow cost',()=>{for(const [quality,size] of [['Low',64],['Medium',96],['High',128]]){const parent=new Group(),result=buildNativeBettas(T,parent,anchors,{quality}),mesh=result.group.children[0];assert.equal(mesh.material.map.image.width,size);assert.equal(mesh.castShadow,quality!=='Low');assert.equal(mesh.receiveShadow,quality!=='Low');result.dispose();}});
 test('fin shader uses shared time uniform and preserves the fish rest transform',()=>{
  const parent=new Group(),result=buildNativeBettas(T,parent,anchors);const mesh=result.group.children[0],shader={uniforms:{},vertexShader:'#include <begin_vertex>'};mesh.material.onBeforeCompile(shader);
  assert.equal(shader.uniforms.uBettaTime.value,0);assert.match(shader.vertexShader,/aBettaWave/);assert.match(shader.vertexShader,/transformed\.z/);

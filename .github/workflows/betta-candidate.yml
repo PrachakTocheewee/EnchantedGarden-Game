@@ -1,0 +1,36 @@
+name: Betta candidate checks
+on:
+  push:
+    branches: [feature/forest-blockout]
+    paths:
+      - '3d-lab/betta-*.mjs'
+      - '3d-lab/native-betta-*.mjs'
+      - 'tests/*betta*.mjs'
+      - 'tests/*betta*.js'
+      - '.github/workflows/betta-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  betta-candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check candidate modules
+        run: |
+          node --check 3d-lab/native-betta-habitat.mjs
+          node --check 3d-lab/native-betta-renderer.mjs
+          node --check 3d-lab/betta-anatomy.mjs
+          node --check 3d-lab/betta-materials.mjs
+      - name: Run betta tests
+        run: |
+          node --test \
+            tests/betta-anatomy.test.mjs \
+            tests/betta-native-detail.test.mjs \
+            tests/betta-habitat.test.js \
+            tests/betta-materials.test.mjs \
+            tests/native-betta-habitat.test.mjs \
+            tests/native-betta-renderer.test.mjs

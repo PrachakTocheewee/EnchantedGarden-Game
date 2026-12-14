@@ -4,7 +4,8 @@
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function treeWindOffset(x,y,z,time,height,strength=1,kind='sakura',out=[0,0,0]){
  const w=clamp(y/height,0,1),s=clamp(strength,0,1.5),willow=kind==='willow'?1:0;
- if(w===0||s===0){out[0]=0;out[1]=0;out[2]=0;return out;}\n const gust=.72+.28*Math.sin(time*.39+x*.037+z*.052);
+ if(w===0||s===0){out[0]=0;out[1]=0;out[2]=0;return out;}
+ const gust=.72+.28*Math.sin(time*.39+x*.037+z*.052);
  const sway=w*w*s*(.11+.10*willow)*gust;
  const detail=w*w*w*s*(.021+.044*willow);
  out[0]=sway*Math.sin(time*.94+x*.19+z*.14)+detail*Math.sin(time*2.1+z*.7);

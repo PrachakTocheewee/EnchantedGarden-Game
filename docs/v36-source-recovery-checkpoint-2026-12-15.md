@@ -44,3 +44,15 @@ The complete transitive graph is still not recovered. The V36 deployment invento
 
 ## Next gate
 Recover the seven remaining source files intact (especially the large scene and water modules), then obtain and verify the remaining V36 dependency/asset graph before attempting a clean build and browser/WebGL smoke test. Until then, no claim of a restored runnable V36 scene or rendered visual QA is made.
+
+
+## Follow-up retrieval attempt — 2026-12-15 13:50 ICT
+Re-read the current task branch and the latest acceptance brief before continuing. Current write-branch HEAD before this note: `aabec721b13f44f55fb2c616d9a1b268612dd30f`. The latest `feature/forest-blockout` acceptance brief still names V36 deployment `dpl_2XrRgxn2dbfNaQ8cPuVfh8DHmdY8` as the source baseline. No source was copied from another branch.
+
+The seven remaining files above were retried individually through the Vercel deployment-file content endpoint. All seven responses were explicitly marked `truncated: true` and their base64 data ended with a truncation marker; omitted base64 characters ranged from 220 to 2,200. They cannot be decoded or SHA-1 verified as complete files. The large `garden.js` and `realistic-water.js` responses are likewise unusable. No partial response was written into the repository.
+
+A fresh path comparison against the 142-entry V36 deployment inventory found only five files already staged at their exact `src/...` deployment paths on this task branch (the five checksum-verified recoveries above). The remaining deployment tree has not been reconstructed in place; root-level candidate modules and the V21 archive are not substitutes for exact V36 source. This confirms the task branch is still not a complete V36 checkout. The seven files remain the immediate blocking set; the remaining transitive assets, entrypoint and build inputs also need recovery and checksum audit.
+
+PR safety recheck: PR #19 (`docs/garden-pond-roadmap`) and PR #20 (`feature/garden-only-preview`) remain open against `integration/15-preview-entrypoint`; neither targets `task/game-engine` and neither was modified. The current task branch tree has no `.github/workflows` directory. No PR, merge, rebase, force-push or deployment was created or triggered.
+
+**Result:** no new V36 source recovery, build, browser/WebGL render, or performance result in this pass. The hard blocker is complete-file retrieval from Vercel: the available content response is truncated before the source can be verified. Continue only when an intact source export or range-capable retrieval channel is available; do not fabricate replacements.

@@ -46,3 +46,23 @@ test('requires all existing feature builders and valid frame deltas',()=>{
   assert.throws(()=>stage.update(-1),/invalid frame delta/);
   assert.throws(()=>stage.update(1,{wind:{x:NaN,z:0,strength:1}}),/invalid shared environment frame/);
 });
+
+test('rolls back a handle when scene.add throws during mounting',()=>{
+  const f=fixture();
+  let adds=0,removed=0,disposed=0;
+  f.scene.add=()=>{adds++;if(adds===2)throw new Error('renderer mount failed');};
+  f.scene.remove=()=>{removed++;};
+  for(const name of ['sakura','willow','petals','cliffs','bank'])
+    f.builders[name]=()=>({object:{name},dispose(){disposed++;}});
+  assert.throws(()=>createSanctuaryGardenStaging(f),/renderer mount failed/);
+  assert.equal(removed,2);
+  assert.equal(disposed,2);
+});
+
+test('dispose is idempotent and prevents updates after teardown',()=>{
+  const f=fixture(),stage=createSanctuaryGardenStaging(f);
+  stage.dispose();
+  stage.dispose();
+  assert.equal(f.events.filter(e=>e[0]==='remove').length,5);
+  assert.throws(()=>stage.update(1/60),/staging is disposed/);
+});

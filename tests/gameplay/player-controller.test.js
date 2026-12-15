@@ -98,3 +98,27 @@ test("camera collision adapter shortens orbit distance without changing desired 
   assert.equal(orbit.distance, 4);
   assert.equal(player.getState().distance, 5.5);
 });
+
+
+test("fast movement is split into bounded collision queries to reduce tunnelling", () => {
+  const calls = [];
+  const world = {
+    moveCapsule({ position, displacement }) {
+      calls.push(displacement);
+      return {
+        position: {
+          x: position.x + displacement.x,
+          y: Math.max(0, position.y + displacement.y),
+          z: position.z + displacement.z
+        },
+        grounded: position.y + displacement.y <= 0
+      };
+    }
+  };
+  const player = createPlayerController({ world, config: { maxCollisionStep: 0.2 } });
+  player.update({ forward: 1, sprint: true }, 1);
+  assert.ok(calls.length > 1);
+  for (const step of calls) {
+    assert.ok(Math.hypot(step.x, step.y, step.z) <= 0.2000001);
+  }
+});

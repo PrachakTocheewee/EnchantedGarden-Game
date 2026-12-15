@@ -12,8 +12,8 @@ function fixture() {
     waterOptics: { attach: (ctx) => calls.push(['optics-attach', ctx.worldScale, ctx.depthUnits]), detach: () => calls.push(['optics-detach']) },
   };
   const binders = {
-    bindKoi: (fish) => ({ update: (pose) => calls.push(['koi-pose', fish.id, pose]), setLOD: (lod) => calls.push(['koi-lod', lod]), dispose: () => calls.push(['koi-handle-dispose']) }),
-    bindFauna: () => ({ update: (pose) => calls.push(['fauna-pose', pose]), setLOD: (lod) => calls.push(['fauna-lod', lod]), dispose: () => calls.push(['fauna-handle-dispose']) }),
+    bindKoi: (fish) => ({ update: (pose) => calls.push(['koi-pose', fish.id, pose]), setLOD: (lod) => calls.push(['koi-lod', lod]), dispose: () => calls.push(['koi-handle-dispose', fish.id]) }),
+    bindFauna: (pose) => ({ update: (next) => calls.push(['fauna-pose', pose.species, next]), setLOD: (lod) => calls.push(['fauna-lod', lod]), dispose: () => calls.push(['fauna-handle-dispose', pose.species]) }),
     bindWaterMaterials: (material, kind, meta) => calls.push(['material-contract', kind, meta]),
   };
   return { systems, binders, calls };
@@ -23,7 +23,7 @@ test('connects existing systems and converts metres only at renderer boundary', 
   const bridge = createWaterCreaturesRendererBridge({ ...f, worldScale: 2, waterMaterials: [{ material: {}, kind: 'skin', uvConvention: 'body-u-length-v-wrap' }] });
   bridge.update({ deltaSeconds: 1 / 60, elapsedSeconds: 1, quality: 'Medium', lod: { koi: 'near', fauna: 'mid' } });
   const koiPose = f.calls.find((x) => x[0] === 'koi-pose')[2];
-  const faunaPose = f.calls.find((x) => x[0] === 'fauna-pose')[1];
+  const faunaPose = f.calls.find((x) => x[0] === 'fauna-pose')[2];
   assert.deepEqual([koiPose.x, koiPose.y, koiPose.z], [2, -2, 4]);
   assert.deepEqual([faunaPose.x, faunaPose.y, faunaPose.z], [6, 0, 8]);
   assert.ok(f.calls.some((x) => x[0] === 'koi-lod' && x[1] === 'near'));
@@ -48,25 +48,20 @@ test('skips microdetail when the material UV contract is not verified', () => {
   assert.equal(f.calls.find((x) => x[0] === 'material-contract')[2].uvVerified, false);
   bridge.dispose();
 });
-test('dispose is idempotent and releases only explicitly-owned renderer handles', () => {
+test('dispose is idempotent and releases bridge handles and owned system wrappers once', () => {
   const f = fixture();
   const bridge = createWaterCreaturesRendererBridge(f);
   bridge.dispose(); bridge.dispose();
   assert.equal(f.calls.filter((x) => x[0] === 'optics-detach').length, 1);
   assert.equal(f.calls.filter((x) => x[0] === 'betta-dispose').length, 1);
+  assert.equal(f.calls.filter((x) => x[0] === 'koi-handle-dispose').length, 1);
+  assert.equal(f.calls.filter((x) => x[0] === 'fauna-handle-dispose').length, 1);
 });
-
-test('preserves source indices when a renderer binder declines an instance', () => {
+test('keeps source indices stable when a binder declines an instance', () => {
   const f = fixture(), seen = [];
-  f.binders.bindKoi = (fish) => fish.id === 'k1' ? null : ({
-    update: (pose) => seen.push(['koi', fish.id, pose.x]),
-  });
-  f.binders.bindFauna = (pose, index) => index === 0 ? null : ({
-    update: (next) => seen.push(['fauna', pose.species, next.x]),
-  });
-  // Two source objects make an index shift observable.
+  f.binders.bindKoi = (fish) => fish.id === 'k1' ? null : ({ update: (pose) => seen.push(['koi', fish.id, pose.x]) });
+  f.binders.bindFauna = (pose, index) => index === 0 ? null : ({ update: (next) => seen.push(['fauna', pose.species, next.x]) });
   f.systems.koiSwim.fish.push({ id: 'k2', x: 5, y: -1, z: 2, heading: 0, owned: true });
-  const originalFauna = f.systems.fauna.update;
   f.systems.fauna.update = (t) => t === 0
     ? [{ x: 1, y: 0, z: 1, species: 'frog' }, { x: 7, y: 0, z: 8, species: 'turtle' }]
     : [{ x: 2, y: 0, z: 2, species: 'frog' }, { x: 9, y: 0, z: 10, species: 'turtle' }];
@@ -74,5 +69,25 @@ test('preserves source indices when a renderer binder declines an instance', () 
   bridge.update({ deltaSeconds: 1 / 60, elapsedSeconds: 1 });
   assert.deepEqual(seen, [['koi', 'k2', 5], ['fauna', 'turtle', 9]]);
   bridge.dispose();
-  f.systems.fauna.update = originalFauna;
+});
+test('binds newly spawned instances and disposes bindings when sources shrink', () => {
+  const f = fixture(), fauna = [{ x: 1, y: 0, z: 1, species: 'frog' }];
+  f.systems.fauna.update = () => fauna;
+  const bridge = createWaterCreaturesRendererBridge(f);
+  f.systems.koiSwim.fish.push({ id: 'k2', x: 4, y: -1, z: 3, heading: 0, owned: true });
+  fauna.push({ x: 2, y: 0, z: 2, species: 'turtle' });
+  bridge.update({ deltaSeconds: 1 / 60, elapsedSeconds: 1 });
+  assert.ok(f.calls.some((x) => x[0] === 'koi-pose' && x[1] === 'k2'));
+  assert.ok(f.calls.some((x) => x[0] === 'fauna-pose' && x[1] === 'turtle'));
+  f.systems.koiSwim.fish.pop(); fauna.pop();
+  bridge.update({ deltaSeconds: 1 / 60, elapsedSeconds: 2 });
+  assert.ok(f.calls.some((x) => x[0] === 'koi-handle-dispose' && x[1] === 'k2'));
+  assert.ok(f.calls.some((x) => x[0] === 'fauna-handle-dispose' && x[1] === 'turtle'));
+  bridge.dispose();
+});
+test('cleans up earlier bindings if a later initial fauna bind throws', () => {
+  const f = fixture();
+  f.binders.bindFauna = () => { throw new Error('binder failed'); };
+  assert.throws(() => createWaterCreaturesRendererBridge(f), /binder failed/);
+  assert.equal(f.calls.filter((x) => x[0] === 'koi-handle-dispose').length, 1);
 });

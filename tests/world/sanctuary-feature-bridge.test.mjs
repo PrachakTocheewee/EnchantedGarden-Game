@@ -1,3 +1,42 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {createSanctuaryFeatureBuilders} from '../../src/world/sanctuary-feature-bridge.mjs';
-test('mounts feature-owned groups under isolated staging roots and forwards shared wind',()=>{const calls=[],makeGroup=()=>({children:[],add(o){this.children.push(o);},position:{set(...v){calls.push(['position',...v]);}}});class Group{constructor(){Object.assign(this,makeGroup());}}const three={Group},parent={};const make=(name,extra={})=>({...extra,group:{position:{set(...v){calls.push(['position',...v]);}}},updateWind(...a){calls.push([name,'wind',...a]);},dispose(){calls.push([name,'dispose']);}});const features={sakura:{buildSignatureSakura(T,mount,opts){calls.push(['sakura',mount,opts]);const h=make('sakura',{pair:[{id:1},{id:2}]});mount.add(h.group);return h;}},willow:{buildWillow(T,mount,opts){calls.push(['willow',mount,opts]);const h=make('willow');mount.add(h.group);return h;}},petals:{buildSakuraPetals(T,mount,pair,opts){calls.push(['petals',pair.length,mount,opts]);const h={mesh:{},update(dt,s){calls.push(['petal-update',dt,s]);},dispose(){calls.push(['petals','dispose']);}};mount.add(h.mesh);return h;}},cliffs:{buildWaterfallCliffs(T,mount,material,opts){calls.push(['cliffs',mount,opts]);const h={mesh:{},dispose(){calls.push(['cliffs','dispose']);}};mount.add(h.mesh);return h;}},bank:{buildBankInstances(T,mount,opts){calls.push(['bank',mount,opts]);return {missing:[],dispose(){calls.push(['bank','dispose']);}};}}};const materials={bark:{},leaf:{},blossom:{},rock:{}},layout={sakura:[{},{}]};const b=createSanctuaryFeatureBuilders({three,parent,features,materials,layout});const ctx={layout,quality:'Medium',placements:{sakura:[{position:{x:1,y:2,z:3},rootRadius:2},{position:{x:-1,y:2,z:3},rootRadius:2}],willow:[{position:{x:4,y:5,z:6},rootRadius:3,seed:12}]},environment:{wind:{strength:.7}},clock:{elapsed:2}};const s1=b.sakura(ctx.placements.sakura[0],ctx),s2=b.sakura(ctx.placements.sakura[1],ctx),w=b.willow(ctx.placements.willow[0],ctx);assert.equal(calls.filter(x=>x[0]==='sakura').length,1);assert.equal(s1.group.children.length,1);assert.equal(s2.group.children.length,0);s1.update(1/60,ctx.environment,ctx.clock);w.update(1/60,ctx.environment,ctx.clock);const p=b.petals({},ctx);p.update(1/60,ctx.environment);b.cliffs({},ctx);b.bank({},ctx);assert.ok(calls.some(x=>x[0]==='petals'&&x[1]===2));assert.ok(calls.some(x=>x[0]==='position'&&x[1]===4));assert.equal(w.group.children.length,1,'willow builder owns mounting its geometry under the provided root');assert.ok(calls.some(x=>x[0]==='cliffs'));assert.ok(calls.some(x=>x[0]==='bank'));s1.dispose();w.dispose();p.dispose();});
-test('fails closed for missing feature modules and shared PBR materials',()=>{const args={three:{Group:class{add(){}}},parent:{},features:{},materials:{},layout:{}};assert.throws(()=>createSanctuaryFeatureBuilders(args),/sakura feature module/);args.features={sakura:{},willow:{},petals:{},cliffs:{},bank:{}};assert.throws(()=>createSanctuaryFeatureBuilders(args),/shared bark material/);});
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSanctuaryFeatureBuilders} from '../../src/world/sanctuary-feature-bridge.mjs';
+
+function fixture(){
+  const calls=[],makeGroup=()=>({children:[],add(o){this.children.push(o);},position:{set(...v){calls.push(['position',...v]);}}});
+  class Group{constructor(){Object.assign(this,makeGroup());}}
+  const make=(name,extra={})=>({...extra,group:{position:{set(...v){calls.push(['position',...v]);}}},updateWind(...a){calls.push([name,'wind',...a]);},dispose(){calls.push([name,'dispose']);}});
+  const features={
+    sakura:{buildSignatureSakura(T,mount,opts){calls.push(['sakura',mount,opts]);const h=make('sakura',{pair:[{id:1},{id:2}]});mount.add(h.group);return h;}},
+    willow:{buildWillow(T,mount,opts){calls.push(['willow',mount,opts]);const h=make('willow');mount.add(h.group);return h;}},
+    petals:{buildSakuraPetals(T,mount,pair,opts){calls.push(['petals',pair.length,mount,opts]);const h={mesh:{},update(dt,s){calls.push(['petal-update',dt,s]);},dispose(){calls.push(['petals','dispose']);}};mount.add(h.mesh);return h;}},
+    cliffs:{buildWaterfallCliffs(T,mount,material,opts){calls.push(['cliffs',mount,material,opts]);const h={mesh:{},dispose(){calls.push(['cliffs','dispose']);}};mount.add(h.mesh);return h;}},
+    bank:{buildBankInstances(T,mount,opts){calls.push(['bank',mount,opts]);return {missing:[],dispose(){calls.push(['bank','dispose']);}};}}
+  };
+  const kinds=['rock','moss','fern','sedge','root','gravel'],assets={},manifest={},shoreMaterials={};
+  for(const kind of kinds){assets[kind]=[{geometry:{id:kind},material:{id:'fallback-'+kind}}];manifest[kind]=[{source:'https://assets.example/'+kind+'.glb',license:'CC0-1.0'}];shoreMaterials[kind]={id:'shore-pbr-'+kind};}
+  return {calls,three:{Group},parent:{},features,materials:{bark:{},leaf:{},blossom:{},rock:{}},layout:{sakura:[{},{}]},assets,manifest,shoreMaterials};
+}
+test('adapts the real feature signatures and routes shared shore PBR materials',()=>{
+ const f=fixture(),b=createSanctuaryFeatureBuilders({three:f.three,parent:f.parent,features:f.features,materials:f.materials,layout:f.layout,bankAssets:f.assets,bankAssetManifest:f.manifest,shoreMaterials:f.shoreMaterials});
+ const ctx={layout:f.layout,quality:'Medium',placements:{sakura:[{position:{x:1,y:2,z:3},rootRadius:2},{position:{x:-1,y:2,z:3},rootRadius:2}],willow:[{position:{x:4,y:5,z:6},rootRadius:3,seed:12}]},environment:{wind:{strength:.7}},clock:{elapsed:2}};
+ const s1=b.sakura(ctx.placements.sakura[0],ctx),s2=b.sakura(ctx.placements.sakura[1],ctx),w=b.willow(ctx.placements.willow[0],ctx);
+ assert.equal(f.calls.filter(x=>x[0]==='sakura').length,1,'signature sakura module owns the approved pair');
+ assert.equal(s1.group.children.length,1);assert.equal(s2.group.children.length,0);
+ s1.update(1/60,ctx.environment,ctx.clock);w.update(1/60,ctx.environment,ctx.clock);
+ const p=b.petals({},ctx);p.update(1/60,ctx.environment);b.cliffs({},ctx);b.bank({},ctx);
+ assert.ok(f.calls.some(x=>x[0]==='petals'&&x[1]===2));
+ assert.ok(f.calls.some(x=>x[0]==='position'&&x[1]===4));
+ assert.ok(f.calls.some(x=>x[0]==='cliffs'&&x[2]===f.materials.rock));
+ const bankCall=f.calls.find(x=>x[0]==='bank')[2];
+ assert.equal(bankCall.assets.rock[0].material,f.shoreMaterials.rock);
+ assert.equal(bankCall.assets.rock[0].geometry,f.assets.rock[0].geometry,'source geometry remains shared and unmodified');
+ assert.equal(bankCall.assets.rock[0].provenance.license,'CC0-1.0');
+ s1.dispose();s2.dispose();w.dispose();p.dispose();
+});
+test('fails closed when any bank asset lacks provenance or a shore PBR material',()=>{
+ const f=fixture();delete f.manifest.fern;
+ assert.throws(()=>createSanctuaryFeatureBuilders({three:f.three,parent:f.parent,features:f.features,materials:f.materials,layout:f.layout,bankAssets:f.assets,bankAssetManifest:f.manifest,shoreMaterials:f.shoreMaterials}),/provenance/);
+ const g=fixture();delete g.shoreMaterials.gravel;
+ assert.throws(()=>createSanctuaryFeatureBuilders({three:g.three,parent:g.parent,features:g.features,materials:g.materials,layout:g.layout,bankAssets:g.assets,bankAssetManifest:g.manifest,shoreMaterials:g.shoreMaterials}),/shore PBR material/);
+});

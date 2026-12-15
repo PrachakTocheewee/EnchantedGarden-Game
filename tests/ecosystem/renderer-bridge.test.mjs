@@ -91,3 +91,13 @@ test('cleans up earlier bindings if a later initial fauna bind throws', () => {
   assert.throws(() => createWaterCreaturesRendererBridge(f), /binder failed/);
   assert.equal(f.calls.filter((x) => x[0] === 'koi-handle-dispose').length, 1);
 });
+
+
+test('rolls back optics and bound handles when optics attach partially fails', () => {
+  const f = fixture();
+  f.systems.waterOptics.attach = () => { f.calls.push(['optics-partial-attach']); throw new Error('shader binding failed'); };
+  assert.throws(() => createWaterCreaturesRendererBridge(f), /shader binding failed/);
+  assert.equal(f.calls.filter((x) => x[0] === 'optics-detach').length, 1);
+  assert.equal(f.calls.filter((x) => x[0] === 'koi-handle-dispose').length, 1);
+  assert.equal(f.calls.filter((x) => x[0] === 'fauna-handle-dispose').length, 1);
+});

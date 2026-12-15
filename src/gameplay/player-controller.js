@@ -25,7 +25,8 @@ export const DEFAULT_PLAYER_CONFIG = Object.freeze({
   cameraMinDistance: 2.2,
   cameraMaxDistance: 9,
   cameraPitchMin: -0.72,
-  cameraPitchMax: 0.58
+  cameraPitchMax: 0.58,
+  maxCollisionStep: 0.25
 });
 
 export function createPlayerController({
@@ -70,17 +71,33 @@ export function createPlayerController({
     }
     state.velocityY -= settings.gravity * dt;
 
-    const result = world.moveCapsule({
-      position: { ...state.position },
-      displacement: { x: dx, y: state.velocityY * dt, z: dz },
-      radius: settings.radius,
-      height: settings.height
-    });
-    if (!result || !result.position) throw new TypeError("moveCapsule must return a position");
-    state.position = vector(result.position);
-    state.grounded = Boolean(result.grounded);
-    if (state.grounded && state.velocityY < 0) state.velocityY = 0;
-    if (result.hitCeiling && state.velocityY > 0) state.velocityY = 0;
+    // Subdivide fast movement so thin terrain edges and low obstacles are less
+    // likely to be crossed in one collision query (capsule adapter remains authoritative).
+    const displacement = { x: dx, y: state.velocityY * dt, z: dz };
+    const maxStep = Math.max(0.05, finite(settings.maxCollisionStep, 0.25));
+    const distance = Math.hypot(displacement.x, displacement.y, displacement.z);
+    const steps = Math.max(1, Math.ceil(distance / maxStep));
+    const step = {
+      x: displacement.x / steps,
+      y: displacement.y / steps,
+      z: displacement.z / steps
+    };
+    let grounded = false;
+    for (let index = 0; index < steps; index += 1) {
+      const result = world.moveCapsule({
+        position: { ...state.position },
+        displacement: { ...step },
+        radius: settings.radius,
+        height: settings.height
+      });
+      if (!result || !result.position) throw new TypeError("moveCapsule must return a position");
+      state.position = vector(result.position);
+      grounded = Boolean(result.grounded);
+      if (grounded && state.velocityY < 0) state.velocityY = 0;
+      if (result.hitCeiling && state.velocityY > 0) state.velocityY = 0;
+      if (grounded || result.hitCeiling) break;
+    }
+    state.grounded = grounded;
 
     if (magnitude > 0.001) state.facingYaw = Math.atan2(dx, -dz);
     const cameraTarget = {

@@ -1,6 +1,5 @@
 // Adapts the existing sanctuary feature modules to the world-owned staging seam.
-// Geometry remains owned by the feature modules; shared materials/assets remain caller-owned.
-function need(value,label){if(!value)throw new TypeError('missing '+label);}
+function need(value,label){if(!value)throw new TypeError('missing '+label);return value;}
 function root(T){return new T.Group();}
 function positionOf(placement){return placement.position ?? placement;}
 function validateBankAssets(assets,manifest){
@@ -29,14 +28,12 @@ export function createSanctuaryFeatureBuilders({
   const bankVariants=Object.fromEntries(Object.entries(bankAssets).map(([kind,variants])=>[
     kind,variants.map((asset,i)=>({
       ...asset,
-      // The reusable wet/dry shore PBR material wins over asset-local preview material.
-      // Source geometry is never mutated; material ownership stays with the caller.
-      material:shoreMaterials[kind]??asset.material,
+      // Reuse one caller-owned wet/dry PBR material per bank category.
+      // Geometry and source asset materials are not mutated.
+      material:need(shoreMaterials[kind],'shore PBR material for '+kind),
       provenance:bankAssetManifest[kind][i]
     }))
   ]));
-  for(const [kind,variants] of Object.entries(bankVariants))for(const [i,asset] of variants.entries())
-    need(asset.material,'shore PBR material for '+kind+'['+i+']');
   let sakuraHandle=null,sakuraMounted=false;
   return {
     sakura(placement,context){

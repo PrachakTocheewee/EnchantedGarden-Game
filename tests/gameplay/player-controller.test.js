@@ -122,3 +122,27 @@ test("fast movement is split into bounded collision queries to reduce tunnelling
     assert.ok(Math.hypot(step.x, step.y, step.z) <= 0.2000001);
   }
 });
+
+
+test("ground contact does not truncate remaining horizontal collision substeps", () => {
+  const calls = [];
+  const world = {
+    moveCapsule({ position, displacement }) {
+      calls.push(displacement);
+      return {
+        position: {
+          x: position.x + displacement.x,
+          y: Math.max(0, position.y + displacement.y),
+          z: position.z + displacement.z
+        },
+        grounded: true
+      };
+    }
+  };
+  const player = createPlayerController({ world, config: { maxCollisionStep: 0.1 } });
+  player.update({ forward: 1, sprint: true }, 1 / 15);
+  const state = player.getState();
+  assert.ok(calls.length > 1);
+  assert.ok(state.position.z < -0.4, `expected full forward sweep, got z=${state.position.z}`);
+  assert.equal(state.grounded, true);
+});

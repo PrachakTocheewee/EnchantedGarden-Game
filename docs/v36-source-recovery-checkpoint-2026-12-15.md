@@ -56,3 +56,27 @@ A fresh path comparison against the 142-entry V36 deployment inventory found onl
 PR safety recheck: PR #19 (`docs/garden-pond-roadmap`) and PR #20 (`feature/garden-only-preview`) remain open against `integration/15-preview-entrypoint`; neither targets `task/game-engine` and neither was modified. The current task branch tree has no `.github/workflows` directory. No PR, merge, rebase, force-push or deployment was created or triggered.
 
 **Result:** no new V36 source recovery, build, browser/WebGL render, or performance result in this pass. The hard blocker is complete-file retrieval from Vercel: the available content response is truncated before the source can be verified. Continue only when an intact source export or range-capable retrieval channel is available; do not fabricate replacements.
+
+
+## Follow-up retrieval — 2026-12-15 14:46 ICT
+Re-read the current acceptance brief from `feature/forest-blockout` (read-only; commit `8cd558b61b82d767f5685696a84b2c1ce9e35e09`) and rechecked the write branch. The task branch was at `9cb722436fe563cb5a9a89d137324c67cf59f514` before this recovery batch.
+
+A usable read-only route was found through the exact V36 deployment host. Five of the seven remaining first-pass files were retrieved as complete text, SHA-1 checked against their Vercel deployment file UIDs, then committed at their exact `src/3d-lab/` paths on `task/game-engine` only:
+
+| File | Bytes | SHA-1 / deployment UID | Commit |
+|---|---:|---|---|
+| `review-guard.mjs` | 1,936 | `a6002d20e95071f4e13a2ab62ba96ddf3b1fa7b4` | `9fc108cc6e49bb8d491b5871645e1c350b0dc096` |
+| `animation-review.mjs` | 1,845 | `86fbbc2998493e8dd32046c483fbe89f781eee9b` | `b1bdd994b79b0bdb6968cb0f8150d1ff334e8bf6` |
+| `surface-detail.mjs` | 2,317 | `fe55008f9e990940ef00c9e7f1d0576c35ef5d08` | `bcd1cd95bf4b5003b35a4fbe7a155cb4910a404c` |
+| `scan-shore.js` | 3,148 | `27acc31291f0f98b83bfcd2f5b40a45a7c9f8762` | `45055649a8b2e075b7231c5d490f18ed986c2b6b` |
+| `render-frame-probe.js` | 1,665 | `7e15d00b4f75dcb5b0c281863ba8e5c9d889a856` | `6543efb46e84dc23f2c915cdbd979abd1c2785c1` |
+
+After writing, all five files were fetched back from `task/game-engine` and independently SHA-1 checked again; all five matched the deployment UID exactly. No source edits or reformatting were applied.
+
+The two large files remain blocked:
+- `garden.js`: the public static route returns a 64,420-character response at the tool's output ceiling; its SHA-1 does not match the V36 deployment UID. Rejected; not committed.
+- `realistic-water.js`: route response is 42,875 characters but SHA-1 does not match the deployment UID. Rejected; not committed.
+
+Do not infer completeness from HTTP 200 or an apparently closed JavaScript tail. Both files remain checksum-unverified and are not staged. The deployment file-content endpoint also returns truncated base64 for these two files. A range-capable or intact archive retrieval path is still required for exact recovery.
+
+**Checkpoint result:** 10 of the original 12 missing paths are now present at their exact source paths (five previously verified plus these five newly recovered). The two core renderer files above still block the complete V36 import graph. No install/build, browser/WebGL render, scene comparison, or FPS test was run because the exact main scene and water renderer are not complete. No PR, merge, rebase, force-push, deployment, or write to another branch occurred. Current write-branch HEAD after this batch: `6543efb46e84dc23f2c915cdbd979abd1c2785c1`.

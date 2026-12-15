@@ -18,9 +18,23 @@ function finiteScale(value) {
   if (!Number.isFinite(value) || value <= 0) throw new RangeError('worldScale must be > 0');
   return value;
 }
+function releaseHandles(handles) {
+  for (const handle of handles) handle?.dispose?.();
+  handles.length = 0;
+}
+/** Bind/unbind by stable source index; a null binder result never shifts indices. */
+function syncHandles(sources, handles, binder, context) {
+  if (!Array.isArray(sources)) throw new TypeError('ecosystem source update must return an array');
+  while (handles.length > sources.length) handles.pop()?.dispose?.();
+  for (let i = 0; i < sources.length; i++) {
+    if (i >= handles.length) handles.push(null);
+    if (handles[i] === null) handles[i] = binder(sources[i], i, context) ?? null;
+  }
+}
 /**
  * systems: existing koiSwim, koiMicrodetail, betta, fauna, waterfall, waterOptics.
- * binders: bindKoi(fish), bindFauna(pose,index), bindWaterMaterials(material,kind,meta).
+ * binders: bindKoi(fish,index,context), bindFauna(pose,index,context),
+ *          bindWaterMaterials(material,kind,meta).
  * waterMaterials are renderer-owned {material,kind:'skin'|'fin',uvConvention} records.
  * waterContext is passed through to the renderer's optics adapter.
  */
@@ -34,27 +48,33 @@ export function createWaterCreaturesRendererBridge({
     if (typeof binders[name] !== 'function') throw new TypeError(`missing binder: ${name}`);
   }
   if (!Array.isArray(waterMaterials)) throw new TypeError('waterMaterials must be an array');
-  let disposed = false, lastTime = -Infinity;
-  // Keep one slot per source instance. Filtering null bind results would shift
-  // indices and attach a later fish/animal's pose to the wrong render handle.
-  const koiHandles = systems.koiSwim.fish.map((fish) =>
-    binders.bindKoi(fish, { worldScale: scale }) ?? null);
-  const initialFauna = systems.fauna.update(0);
-  const faunaHandles = initialFauna.map((pose, index) =>
-    binders.bindFauna(pose, index, { worldScale: scale }) ?? null);
-  // Apply microdetail only after verifying the source UV convention.
-  // Preserve pigment, vertex colours and pre-existing material maps.
-  for (const entry of waterMaterials) {
-    if (!entry?.material || !['skin', 'fin'].includes(entry.kind)) continue;
-    const expectedUV = entry.kind === 'skin' ? 'body-u-length-v-wrap' : 'fin-u-ray-v-root-edge';
-    const uvVerified = entry.uvConvention === expectedUV;
-    const applied = uvVerified ? systems.koiMicrodetail.apply(entry.material, entry.kind) : false;
-    binders.bindWaterMaterials(entry.material, entry.kind, {
-      applied, uvVerified, expectedUV, worldScale: scale, units: 'metres',
-    });
+  let disposed = false, attached = false, lastTime = -Infinity;
+  const koiHandles = [], faunaHandles = [];
+  const context = { worldScale: scale, units: 'metres' };
+  try {
+    syncHandles(systems.koiSwim.fish, koiHandles, binders.bindKoi, context);
+    const initialFauna = systems.fauna.update(0);
+    syncHandles(initialFauna, faunaHandles, binders.bindFauna, context);
+    // Apply microdetail only after verifying the source UV convention.
+    // Preserve pigment, vertex colours and pre-existing material maps.
+    for (const entry of waterMaterials) {
+      if (!entry?.material || !['skin', 'fin'].includes(entry.kind)) continue;
+      const expectedUV = entry.kind === 'skin' ? 'body-u-length-v-wrap' : 'fin-u-ray-v-root-edge';
+      const uvVerified = entry.uvConvention === expectedUV;
+      const applied = uvVerified ? systems.koiMicrodetail.apply(entry.material, entry.kind) : false;
+      binders.bindWaterMaterials(entry.material, entry.kind, {
+        applied, uvVerified, expectedUV, worldScale: scale, units: 'metres',
+      });
+    }
+    systems.waterOptics.attach({ ...waterContext, ...context, depthUnits: 'metres',
+      opticsSource: '3d-lab/shaders/sanctuary-water-optics.glsl' });
+    attached = true;
+  } catch (error) {
+    releaseHandles(koiHandles);
+    releaseHandles(faunaHandles);
+    if (attached) systems.waterOptics.detach();
+    throw error;
   }
-  systems.waterOptics.attach({ ...waterContext, worldScale: scale, depthUnits: 'metres',
-    opticsSource: '3d-lab/shaders/sanctuary-water-optics.glsl' });
   function update({ deltaSeconds, elapsedSeconds, quality = 'High', morphActive = false,
     windX = 0, windZ = 0, pixelScale, light, lod = {} } = {}) {
     if (disposed) return false;
@@ -65,6 +85,7 @@ export function createWaterCreaturesRendererBridge({
     lastTime = elapsedSeconds;
     // Native koi simulation owns locomotion; the existing morph controller remains authoritative.
     const koi = systems.koiSwim.update(deltaSeconds);
+    syncHandles(koi, koiHandles, binders.bindKoi, context);
     for (let i = 0; i < koi.length; i++) {
       const pose = koi[i], handle = koiHandles[i];
       if (handle?.update) handle.update({
@@ -78,6 +99,7 @@ export function createWaterCreaturesRendererBridge({
     }
     systems.betta.update(elapsedSeconds);
     const poses = systems.fauna.update(elapsedSeconds);
+    syncHandles(poses, faunaHandles, binders.bindFauna, context);
     for (let i = 0; i < poses.length; i++) {
       const pose = poses[i], handle = faunaHandles[i];
       handle?.update?.({ ...pose, x: pose.x * scale, y: pose.y * scale, z: pose.z * scale });
@@ -89,9 +111,9 @@ export function createWaterCreaturesRendererBridge({
   function dispose() {
     if (disposed) return;
     disposed = true;
-    systems.waterOptics.detach();
-    // Release bridge-created bindings and explicitly-owned renderers only.
-    for (const handle of [...koiHandles, ...faunaHandles]) handle?.dispose?.();
+    if (attached) { attached = false; systems.waterOptics.detach(); }
+    releaseHandles(koiHandles);
+    releaseHandles(faunaHandles);
     systems.betta.dispose();
     systems.waterfall.dispose();
   }

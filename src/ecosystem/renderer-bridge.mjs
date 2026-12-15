@@ -48,7 +48,7 @@ export function createWaterCreaturesRendererBridge({
     if (typeof binders[name] !== 'function') throw new TypeError(`missing binder: ${name}`);
   }
   if (!Array.isArray(waterMaterials)) throw new TypeError('waterMaterials must be an array');
-  let disposed = false, attached = false, lastTime = -Infinity;
+  let disposed = false, attachAttempted = false, lastTime = -Infinity;
   const koiHandles = [], faunaHandles = [];
   const context = { worldScale: scale, units: 'metres' };
   try {
@@ -66,13 +66,21 @@ export function createWaterCreaturesRendererBridge({
         applied, uvVerified, expectedUV, worldScale: scale, units: 'metres',
       });
     }
+    // Mark the attempt before calling user code: attach() may partially mutate
+    // renderer state and then throw, so rollback must still call detach().
+    attachAttempted = true;
     systems.waterOptics.attach({ ...waterContext, ...context, depthUnits: 'metres',
       opticsSource: '3d-lab/shaders/sanctuary-water-optics.glsl' });
-    attached = true;
   } catch (error) {
-    releaseHandles(koiHandles);
-    releaseHandles(faunaHandles);
-    if (attached) systems.waterOptics.detach();
+    const cleanupErrors = [];
+    for (const handles of [koiHandles, faunaHandles]) {
+      try { releaseHandles(handles); } catch (cleanupError) { cleanupErrors.push(cleanupError); }
+    }
+    if (attachAttempted) {
+      try { systems.waterOptics.detach(); } catch (cleanupError) { cleanupErrors.push(cleanupError); }
+    }
+    if (cleanupErrors.length) throw new AggregateError([error, ...cleanupErrors],
+      'ecosystem bridge initialization failed and rollback was incomplete');
     throw error;
   }
   function update({ deltaSeconds, elapsedSeconds, quality = 'High', morphActive = false,
@@ -111,7 +119,7 @@ export function createWaterCreaturesRendererBridge({
   function dispose() {
     if (disposed) return;
     disposed = true;
-    if (attached) { attached = false; systems.waterOptics.detach(); }
+    if (attachAttempted) { attachAttempted = false; systems.waterOptics.detach(); }
     releaseHandles(koiHandles);
     releaseHandles(faunaHandles);
     systems.betta.dispose();

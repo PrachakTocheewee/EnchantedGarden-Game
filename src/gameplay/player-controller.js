@@ -95,7 +95,10 @@ export function createPlayerController({
       grounded = Boolean(result.grounded);
       if (grounded && state.velocityY < 0) state.velocityY = 0;
       if (result.hitCeiling && state.velocityY > 0) state.velocityY = 0;
-      if (grounded || result.hitCeiling) break;
+      // Ground contact resolves vertical motion, not the remaining horizontal
+      // sweep. Continue the remaining substeps so walking on terrain does not
+      // stop after the first collision slice.
+      if (result.hitCeiling) break;
     }
     state.grounded = grounded;
 

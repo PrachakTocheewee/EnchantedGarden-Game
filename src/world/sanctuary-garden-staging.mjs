@@ -12,11 +12,15 @@ function assertClear(point, radius, isPlacementClear, label){
   if(typeof isPlacementClear!=='function') throw new TypeError('isPlacementClear callback required');
   if(!isPlacementClear(point,radius)) throw new RangeError(label+' intersects a protected path, water channel or Dragon Gate clearance');
 }
-function attach(scene,handle,label){
+function attach(scene,handle,label,mounted){
   if(!handle) throw new Error(label+' builder returned no handle');
   const object=handle.group ?? handle.mesh ?? handle.object;
+  const entry={handle,object};
+  // Register ownership before scene.add: if the renderer throws while mounting,
+  // the caller's transaction can still remove/dispose this partially-mounted handle.
+  mounted.push(entry);
   if(object){ if(typeof scene.add!=='function') throw new TypeError('scene.add required'); scene.add(object); }
-  return {handle,object};
+  return entry;
 }
 function rollback(scene,mounted){
   for(let i=mounted.length-1;i>=0;i--){
@@ -48,6 +52,7 @@ export function createSanctuaryGardenStaging({
   for(let i=0;i<willow.length;i++){const p=willow[i];assertClear(p.position,p.rootRadius,isPlacementClear,'willow['+i+']');accepted.push({kind:'willow',placement:p});}
 
   const mounted=[], clock={elapsed:0,frame:0};
+  let disposed=false;
   const context={scene,layout,materials,quality,placements,protectedPlacements:accepted,
     // One shared wind/time contract prevents sakura, willow and petals drifting out of phase.
     environment:{wind:{x:wind.x,z:wind.z,strength:wind.strength},dayPhase},
@@ -55,7 +60,7 @@ export function createSanctuaryGardenStaging({
   };
   const invoke=(name,args)=>{
     const handle=builders[name](...args,context);
-    mounted.push(attach(scene,handle,name));
+    attach(scene,handle,name,mounted);
     onDiagnostic({type:'mounted',module:name});
     return handle;
   };
@@ -67,6 +72,7 @@ export function createSanctuaryGardenStaging({
     const bank=invoke('bank',[{layout,quality,protectedPlacements:accepted,cliffHandle:cliffs}]);
     return {
       update(dt,environment={}){
+        if(disposed) throw new Error('sanctuary staging is disposed');
         if(!Number.isFinite(dt)||dt<0) throw new RangeError('invalid frame delta');
         const nextWind=environment.wind ?? context.environment.wind;
         const nextDay=environment.dayPhase ?? context.environment.dayPhase;
@@ -77,7 +83,7 @@ export function createSanctuaryGardenStaging({
         for(const item of mounted) if(typeof item.handle.update==='function')
           item.handle.update(dt,context.environment,clock);
       },
-      dispose(){rollback(scene,mounted);},
+      dispose(){if(disposed)return;disposed=true;rollback(scene,mounted);},
       diagnostics:{treeCount:trees.length,petals:!!petals,cliffs:!!cliffs,bank:!!bank,quality,sharedEnvironment:true}
     };
   }catch(error){rollback(scene,mounted);throw error;}

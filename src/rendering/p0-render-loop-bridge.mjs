@@ -2,7 +2,8 @@ import { createFrameProbe } from './p0-frame-probe.mjs';
 import { createGpuProbe, readRenderCounters } from './p0-gpu-probe.mjs';
 import { createEventProbe } from './p0-event-probe.mjs';
 
-// Opt-in bridge for an existing RAF loop. It does not own the loop or alter scene state.
+// Opt-in bridge for an existing RAF loop. The caller may pass its complete render
+// pipeline (e.g. EffectComposer) so CPU/GPU timings cover the same work as the frame.
 export function createRenderLoopBridge({
   renderer,
   gl = renderer?.getContext?.(),
@@ -25,11 +26,22 @@ export function createRenderLoopBridge({
   let morphStartedAt = null;
   let morphEventToken = null;
   let disposed = false;
+  const latestGpu = { normal: null, morph: null };
 
-  function renderFrame(scene, camera, { timestamp = now(), morphActive = false, targetFrameMs = 1000 / 45 } = {}) {
+  function renderFrame(scene, camera, {
+    timestamp = now(),
+    morphActive = false,
+    targetFrameMs = 1000 / 45,
+    frameElapsedMs = null,
+    draw = null
+  } = {}) {
     if (disposed) throw new Error('render loop bridge disposed');
     if (!Number.isFinite(timestamp)) throw new TypeError('timestamp');
     if (typeof morphActive !== 'boolean') throw new TypeError('morphActive');
+    if (frameElapsedMs !== null && (!Number.isFinite(frameElapsedMs) || frameElapsedMs < 0)) {
+      throw new RangeError('frameElapsedMs');
+    }
+    if (draw !== null && typeof draw !== 'function') throw new TypeError('draw');
     if (morphActive && morphStartedAt === null) {
       morphStartedAt = timestamp;
       morphEventToken = events.begin('morph', null, timestamp);
@@ -43,16 +55,25 @@ export function createRenderLoopBridge({
     frames.sample(timestamp, morphActive);
     if (gpu) gpu.begin(morphActive ? 'morph' : 'normal');
     const cpuStart = now();
+    let succeeded = false;
     try {
-      return renderer.render(scene, camera);
+      const result = draw ? draw({ renderer, scene, camera }) : renderer.render(scene, camera);
+      succeeded = true;
+      return result;
     } finally {
       lastCpuMs = Math.max(0, now() - cpuStart);
       if (gpu) {
         gpu.end();
         gpu.poll((phase, gpuMs) => { latestGpu[phase] = gpuMs; });
       }
-      if (prewarmQueue) {
-        prewarmQueue.tick({ morph: morphActive, frameMs: lastCpuMs, targetMs: targetFrameMs });
+      // Never spend more CPU on speculative work after a failed render. If the
+      // host loop knows total frame elapsed time, pass it to avoid overbooking.
+      if (succeeded && prewarmQueue) {
+        prewarmQueue.tick({
+          morph: morphActive,
+          frameMs: frameElapsedMs ?? lastCpuMs,
+          targetMs: targetFrameMs
+        });
       }
       if (timestamp - lastReportAt >= reportIntervalMs) {
         lastReportAt = timestamp;
@@ -78,10 +99,8 @@ export function createRenderLoopBridge({
     }
   }
 
-  const latestGpu = { normal: null, morph: null };
   return {
     renderFrame,
-    // Owner systems can mark shader compile, texture upload, GC and particle lifecycle events.
     markEvent: (name, detail = null, at) => events.mark(name, detail, at),
     beginEvent: (name, detail = null, at) => events.begin(name, detail, at),
     endEvent: (token, at) => events.end(token, at),

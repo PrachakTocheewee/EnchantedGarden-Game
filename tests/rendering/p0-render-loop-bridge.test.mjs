@@ -53,6 +53,37 @@ test('owner event hooks record shader and texture lifecycle durations', () => {
   bridge.dispose();
 });
 
+test('complete postprocess draw callback is measured without a second renderer.render', () => {
+  const renderer = makeRenderer();
+  let t = 0;
+  let composerCalls = 0;
+  let queuedFrameMs = null;
+  const queue = { pending: 1, tick(options) { queuedFrameMs = options.frameMs; } };
+  const bridge = createRenderLoopBridge({ renderer, gl: null, prewarmQueue: queue, now: () => ++t });
+  const result = bridge.renderFrame({}, {}, {
+    timestamp: 0,
+    frameElapsedMs: 19,
+    draw({ renderer: target }) { composerCalls++; target.info.render.calls += 3; return 'composer-result'; }
+  });
+  assert.equal(result, 'composer-result');
+  assert.equal(composerCalls, 1);
+  assert.equal(renderer.info.render.calls, 11);
+  assert.equal(queuedFrameMs, 19);
+  bridge.dispose();
+});
+
+test('prewarm is skipped after a failed render', () => {
+  const renderer = makeRenderer();
+  renderer.render = () => { throw new Error('render failed'); };
+  let ticks = 0;
+  const bridge = createRenderLoopBridge({
+    renderer, gl: null, prewarmQueue: { pending: 1, tick() { ticks++; } }, now: () => 10
+  });
+  assert.throws(() => bridge.renderFrame({}, {}, { timestamp: 0 }), /render failed/);
+  assert.equal(ticks, 0);
+  bridge.dispose();
+});
+
 test('render exceptions propagate and bridge can still be disposed', () => {
   const renderer = makeRenderer();
   renderer.render = () => { throw new Error('render failed'); };
@@ -65,4 +96,8 @@ test('render exceptions propagate and bridge can still be disposed', () => {
 test('invalid integration inputs fail early', () => {
   assert.throws(() => createRenderLoopBridge({ renderer: {} }), /renderer/);
   assert.throws(() => createRenderLoopBridge({ renderer: makeRenderer(), reportIntervalMs: 10 }), /reportIntervalMs/);
+  const bridge = createRenderLoopBridge({ renderer: makeRenderer(), gl: null });
+  assert.throws(() => bridge.renderFrame({}, {}, { draw: true }), /draw/);
+  assert.throws(() => bridge.renderFrame({}, {}, { frameElapsedMs: -1 }), /frameElapsedMs/);
+  bridge.dispose();
 });

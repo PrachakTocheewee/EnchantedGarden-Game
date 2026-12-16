@@ -19,8 +19,16 @@ function finiteScale(value) {
   return value;
 }
 function releaseHandles(handles) {
-  for (const handle of handles) handle?.dispose?.();
+  const errors = [];
+  for (const handle of handles) {
+    try { handle?.dispose?.(); } catch (error) { errors.push(error); }
+  }
   handles.length = 0;
+  return errors;
+}
+function throwCleanupErrors(errors, message) {
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) throw new AggregateError(errors, message);
 }
 /** Bind/unbind by stable source index; a null binder result never shifts indices. */
 function syncHandles(sources, handles, binder, context) {
@@ -119,11 +127,15 @@ export function createWaterCreaturesRendererBridge({
   function dispose() {
     if (disposed) return;
     disposed = true;
-    if (attachAttempted) { attachAttempted = false; systems.waterOptics.detach(); }
-    releaseHandles(koiHandles);
-    releaseHandles(faunaHandles);
-    systems.betta.dispose();
-    systems.waterfall.dispose();
+    const errors = [];
+    if (attachAttempted) {
+      attachAttempted = false;
+      try { systems.waterOptics.detach(); } catch (error) { errors.push(error); }
+    }
+    errors.push(...releaseHandles(koiHandles), ...releaseHandles(faunaHandles));
+    try { systems.betta.dispose(); } catch (error) { errors.push(error); }
+    try { systems.waterfall.dispose(); } catch (error) { errors.push(error); }
+    throwCleanupErrors(errors, 'ecosystem bridge disposal was incomplete');
   }
   return Object.freeze({ update, dispose, get disposed() { return disposed; }, worldScale: scale });
 }

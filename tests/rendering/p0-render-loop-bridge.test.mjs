@@ -36,6 +36,8 @@ test('morph frames are tagged, timed, and prewarm is deferred during morph', () 
   assert.equal(steps, 1);
   const report = bridge.report();
   assert.equal(report.frameTimes.morph.samples, 1);
+  assert.equal(report.frameTimes.normal.samples, 1);
+  assert.equal(report.frameTimes.normal.worstMs, 60);
   assert.equal(report.events.recent.filter(event => event.name === 'morph:start').length, 1);
   assert.equal(report.events.recent.find(event => event.name === 'morph:end').detail.durationMs, 80);
   assert.equal(report.events.durations.morph.worstMs, 80);
@@ -53,7 +55,7 @@ test('owner event hooks record shader and texture lifecycle durations', () => {
   bridge.dispose();
 });
 
-test('complete postprocess draw callback is measured without a second renderer.render', () => {
+test('complete postprocess draw callback records host frame time and avoids a second render', () => {
   const renderer = makeRenderer();
   let t = 0;
   let composerCalls = 0;
@@ -69,6 +71,7 @@ test('complete postprocess draw callback is measured without a second renderer.r
   assert.equal(composerCalls, 1);
   assert.equal(renderer.info.render.calls, 11);
   assert.equal(queuedFrameMs, 19);
+  assert.equal(bridge.report().frameTimes.normal.worstMs, 19);
   bridge.dispose();
 });
 

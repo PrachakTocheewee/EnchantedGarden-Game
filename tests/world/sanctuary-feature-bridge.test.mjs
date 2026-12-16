@@ -37,6 +37,8 @@ test('adapts the real feature signatures and routes shared shore PBR materials',
  assert.equal(bankCall.assets.rock[0].geometry,f.assets.rock[0].geometry,'source geometry remains shared and unmodified');
  assert.equal(bankCall.assets.rock[0].provenance.license,'CC0-1.0');
  assert.equal(bankCall.assets.rock[0].provenance.version,'1.0.0');
+ assert.deepEqual(bankCall.treeAnchors,[{x:1,z:3,radius:2},{x:-1,z:3,radius:2},{x:4,z:6,radius:3}], 'bank dressing receives real tree-root exclusion anchors');
+ assert.deepEqual(bankCall.paths,[], 'path clearance contract is forwarded unchanged to bank placement');
  s1.dispose();s2.dispose();w.dispose();p.dispose();
 });
 test('fails closed when bank asset provenance, version or shared shore PBR is missing',()=>{

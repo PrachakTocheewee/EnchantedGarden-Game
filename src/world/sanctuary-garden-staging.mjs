@@ -35,13 +35,20 @@ function rollback(scene,mounted){
 // Signature: builder(placementOrOptions, sharedContext) -> {object|group|mesh, update?, dispose?}.
 export function createSanctuaryGardenStaging({
   scene, builders, placements, materials, layout, quality='High',
-  isPlacementClear, onDiagnostic=()=>{}, wind={x:1,z:0,strength:0},
+  isPlacementClear, paths=[], onDiagnostic=()=>{}, wind={x:1,z:0,strength:0},
   dayPhase=0
 }={}){
   if(!scene || !builders || !placements || !materials || !layout)
     throw new TypeError('scene, builders, placements, materials and layout are required');
   for(const key of REQUIRED) if(typeof builders[key]!=='function')
     throw new TypeError('missing existing '+key+' builder');
+  if(!Array.isArray(paths)) throw new TypeError('paths must be an array of world-space path contracts');
+  for(let i=0;i<paths.length;i++){
+    const path=paths[i];
+    if(!Array.isArray(path?.points)||path.points.length<2||!Number.isFinite(path.width??3)||((path.width??3)<=0))
+      throw new TypeError('paths['+i+'] must provide at least two points and a positive width');
+    for(const point of path.points) assertPoint(point,'paths['+i+'] point');
+  }
   if(!['Low','Medium','High'].includes(quality)) throw new RangeError('unknown quality tier');
   if(!wind || ![wind.x,wind.z,wind.strength].every(Number.isFinite) || !Number.isFinite(dayPhase))
     throw new TypeError('finite shared wind and dayPhase are required');
@@ -53,7 +60,7 @@ export function createSanctuaryGardenStaging({
 
   const mounted=[], clock={elapsed:0,frame:0};
   let disposed=false;
-  const context={scene,layout,materials,quality,placements,protectedPlacements:accepted,
+  const context={scene,layout,materials,quality,placements,paths,protectedPlacements:accepted,
     // One shared wind/time contract prevents sakura, willow and petals drifting out of phase.
     environment:{wind:{x:wind.x,z:wind.z,strength:wind.strength},dayPhase},
     clock

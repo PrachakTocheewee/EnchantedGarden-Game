@@ -4,7 +4,7 @@ import { createWaterCreaturesRendererBridge } from '../../src/ecosystem/renderer
 function fixture() {
   const calls = [];
   const systems = {
-    koiSwim: { fish: [{ id: 'k1', x: 1, y: -1, z: 2, heading: 0, owned: true }], update: (dt) => { calls.push(['koi', dt]); return systems.koiSwim.fish; } },
+    koiSwim: { fish: [{ id: 'k1', x: 1, y: -1, z: 2, depth: .75, heading: 0, owned: true }], update: (dt) => { calls.push(['koi', dt]); return systems.koiSwim.fish; } },
     koiMicrodetail: { apply: (material, kind) => { calls.push(['detail', kind]); return !material.normalMap; } },
     betta: { update: (t) => calls.push(['betta', t]), dispose: () => calls.push(['betta-dispose']) },
     fauna: { update: (t) => { calls.push(['fauna', t]); return [{ x: 3, y: 0, z: 4, species: 'frog' }]; } },
@@ -25,6 +25,7 @@ test('connects existing systems and converts metres only at renderer boundary', 
   const koiPose = f.calls.find((x) => x[0] === 'koi-pose')[2];
   const faunaPose = f.calls.find((x) => x[0] === 'fauna-pose')[2];
   assert.deepEqual([koiPose.x, koiPose.y, koiPose.z], [2, -2, 4]);
+  assert.equal(koiPose.depthMeters, 1.5, 'depth must use the same renderer scale as position');
   assert.deepEqual([faunaPose.x, faunaPose.y, faunaPose.z], [6, 0, 8]);
   assert.ok(f.calls.some((x) => x[0] === 'koi-lod' && x[1] === 'near'));
   assert.ok(f.calls.some((x) => x[0] === 'fauna-lod' && x[1] === 'mid'));

@@ -20,6 +20,7 @@ export function createFrameProbe(capacity = 2048) {
         buffers[phase][n % capacity] = duration;
       }
       previous = now;
+      return duration;
     },
     resetClock() { previous = null; },
     report() {

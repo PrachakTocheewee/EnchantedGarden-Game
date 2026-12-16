@@ -25,6 +25,7 @@ export function createRenderLoopBridge({
   let lastReportAt = -Infinity;
   let previousTextures = null;
   let lastCpuMs = 0;
+  let lastFrameIntervalMs = null;
   let morphStartedAt = null;
   let morphEventToken = null;
   let disposed = false;
@@ -67,7 +68,7 @@ export function createRenderLoopBridge({
       morphStartedAt = null;
       morphEventToken = null;
     }
-    frames.sample(timestamp, morphActive, frameElapsedMs);
+    lastFrameIntervalMs = frames.sample(timestamp, morphActive, frameElapsedMs);
     if (gpu) gpu.begin(morphActive ? 'morph' : 'normal');
     const cpuStart = now();
     let succeeded = false;
@@ -84,7 +85,9 @@ export function createRenderLoopBridge({
       if (succeeded && prewarmQueue) {
         prewarmQueue.tick({
           morph: morphActive,
-          frameMs: frameElapsedMs ?? lastCpuMs,
+          // Prefer the full RAF interval; CPU render time alone underestimates
+          // update, animation, physics and scheduling work before this draw.
+          frameMs: frameElapsedMs ?? lastFrameIntervalMs ?? lastCpuMs,
           targetMs: targetFrameMs
         });
       }
@@ -96,6 +99,7 @@ export function createRenderLoopBridge({
           timestamp,
           phase: morphActive ? 'morph' : 'normal',
           cpuRenderMs: lastCpuMs,
+          frameIntervalMs: lastFrameIntervalMs,
           frameTimes: frames.report(),
           render: counters,
           textureCountDelta: previousTextures === null ? 0 : textures - previousTextures,
@@ -122,6 +126,7 @@ export function createRenderLoopBridge({
       return {
         frameTimes: frames.report(),
         cpuRenderMs: lastCpuMs,
+        frameIntervalMs: lastFrameIntervalMs,
         render: readRenderCounters(renderer),
         gpuMs: { normal: latestGpu.normal, morph: latestGpu.morph },
         gpuTimerSupported: gpu?.supported ?? false,

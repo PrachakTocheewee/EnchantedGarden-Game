@@ -25,8 +25,7 @@ export function createGameplayRuntime({
     requestFullscreen: host.requestFullscreen,
     exitFullscreen: host.exitFullscreen,
     resetPlayer: () => {
-      input.clear();
-      camera.clear();
+      cancelTransientInput();
       controller.reset(initialPosition);
       host.onReset?.(controller.getState());
     }
@@ -36,6 +35,14 @@ export function createGameplayRuntime({
 
   function assertActive() {
     if (disposed) throw new Error("Gameplay runtime has been disposed");
+  }
+
+  // Call on window blur, visibility loss, pointercancel or touchcancel. This
+  // prevents stuck movement/sprint and stale camera drags when the browser
+  // interrupts an input stream (common on mobile during app switching).
+  function cancelTransientInput() {
+    input.clear();
+    camera.clear();
   }
 
   function keyDown(code) { assertActive(); input.keyDown(code); }
@@ -59,6 +66,11 @@ export function createGameplayRuntime({
     return applyCameraGesture(controller, camera.pointerMove(sample));
   }
   function pointerUp(id) { assertActive(); return camera.pointerUp(id); }
+  function pointerCancel(id) {
+    assertActive();
+    const canceled = camera.pointerUp(id);
+    return canceled;
+  }
   function wheel(deltaY) {
     assertActive();
     return applyCameraGesture(controller, camera.wheel(deltaY));
@@ -69,6 +81,7 @@ export function createGameplayRuntime({
     return applyCameraGesture(controller, camera.touchMove(touches));
   }
   function touchEnd(touches) { assertActive(); camera.touchEnd(touches); }
+  function touchCancel() { assertActive(); cancelTransientInput(); }
 
   function tick(deltaSeconds) {
     assertActive();
@@ -86,17 +99,16 @@ export function createGameplayRuntime({
 
   function dispose() {
     if (disposed) return;
-    input.clear();
-    camera.clear();
+    cancelTransientInput();
     disposed = true;
   }
 
   return Object.freeze({
     controller,
     keyDown, keyUp, setMoveInput,
-    pointerDown, pointerMove, pointerUp, wheel,
-    touchStart, touchMove, touchEnd,
-    tick, toggleFullscreen, reset, dispose,
+    pointerDown, pointerMove, pointerUp, pointerCancel, wheel,
+    touchStart, touchMove, touchEnd, touchCancel,
+    tick, toggleFullscreen, reset, dispose, cancelTransientInput,
     get disposed() { return disposed; }
   });
 }

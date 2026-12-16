@@ -14,7 +14,7 @@ function fixture(){
     bank:{buildBankInstances(T,mount,opts){calls.push(['bank',mount,opts]);return {missing:[],dispose(){calls.push(['bank','dispose']);}};}}
   };
   const kinds=['rock','moss','fern','sedge','root','gravel'],assets={},manifest={},shoreMaterials={};
-  for(const kind of kinds){assets[kind]=[{geometry:{id:kind},material:{id:'fallback-'+kind}}];manifest[kind]=[{source:'https://assets.example/'+kind+'.glb',license:'CC0-1.0'}];shoreMaterials[kind]={id:'shore-pbr-'+kind};}
+  for(const kind of kinds){assets[kind]=[{geometry:{id:kind},material:{id:'fallback-'+kind}}];manifest[kind]=[{source:'https://assets.example/'+kind+'.glb',license:'CC0-1.0',version:'1.0.0'}];shoreMaterials[kind]={id:'shore-pbr-'+kind};}
   return {calls,three:{Group},parent:{},features,materials:{bark:{},leaf:{},blossom:{},rock:{}},layout:{sakura:[{},{}]},assets,manifest,shoreMaterials};
 }
 test('adapts the real feature signatures and routes shared shore PBR materials',()=>{
@@ -32,11 +32,14 @@ test('adapts the real feature signatures and routes shared shore PBR materials',
  assert.equal(bankCall.assets.rock[0].material,f.shoreMaterials.rock);
  assert.equal(bankCall.assets.rock[0].geometry,f.assets.rock[0].geometry,'source geometry remains shared and unmodified');
  assert.equal(bankCall.assets.rock[0].provenance.license,'CC0-1.0');
+ assert.equal(bankCall.assets.rock[0].provenance.version,'1.0.0');
  s1.dispose();s2.dispose();w.dispose();p.dispose();
 });
-test('fails closed when any bank asset lacks provenance or a shore PBR material',()=>{
+test('fails closed when bank asset provenance, version or shared shore PBR is missing',()=>{
  const f=fixture();delete f.manifest.fern;
  assert.throws(()=>createSanctuaryFeatureBuilders({three:f.three,parent:f.parent,features:f.features,materials:f.materials,layout:f.layout,bankAssets:f.assets,bankAssetManifest:f.manifest,shoreMaterials:f.shoreMaterials}),/provenance/);
- const g=fixture();delete g.shoreMaterials.gravel;
- assert.throws(()=>createSanctuaryFeatureBuilders({three:g.three,parent:g.parent,features:g.features,materials:g.materials,layout:g.layout,bankAssets:g.assets,bankAssetManifest:g.manifest,shoreMaterials:g.shoreMaterials}),/shore PBR material/);
+ const g=fixture();delete g.manifest.moss[0].version;
+ assert.throws(()=>createSanctuaryFeatureBuilders({three:g.three,parent:g.parent,features:g.features,materials:g.materials,layout:g.layout,bankAssets:g.assets,bankAssetManifest:g.manifest,shoreMaterials:g.shoreMaterials}),/source\/license\/version/);
+ const h=fixture();delete h.shoreMaterials.gravel;
+ assert.throws(()=>createSanctuaryFeatureBuilders({three:h.three,parent:h.parent,features:h.features,materials:h.materials,layout:h.layout,bankAssets:h.assets,bankAssetManifest:h.manifest,shoreMaterials:h.shoreMaterials}),/shore PBR material/);
 });

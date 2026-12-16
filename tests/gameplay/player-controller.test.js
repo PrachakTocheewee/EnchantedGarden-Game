@@ -146,3 +146,26 @@ test("ground contact does not truncate remaining horizontal collision substeps",
   assert.ok(state.position.z < -0.4, `expected full forward sweep, got z=${state.position.z}`);
   assert.equal(state.grounded, true);
 });
+
+
+test("keyboard jump auto-repeat is ignored until Space is released", () => {
+  const input = createInputState();
+  input.keyDown("Space");
+  assert.equal(input.snapshot().jumpPressed, true);
+  input.keyDown("Space"); // browser key-repeat while held
+  assert.equal(input.snapshot().jumpPressed, false);
+  input.keyUp("Space");
+  input.keyDown("Space");
+  assert.equal(input.snapshot().jumpPressed, true);
+});
+
+test("touch jump is edge-triggered across held frames and can be pressed again", () => {
+  const input = createInputState();
+  input.setTouch({ jumpPressed: true });
+  assert.equal(input.snapshot().jumpPressed, true);
+  input.setTouch({ jumpPressed: true });
+  assert.equal(input.snapshot().jumpPressed, false);
+  input.setTouch({ jumpPressed: false });
+  input.setTouch({ jumpPressed: true });
+  assert.equal(input.snapshot().jumpPressed, true);
+});

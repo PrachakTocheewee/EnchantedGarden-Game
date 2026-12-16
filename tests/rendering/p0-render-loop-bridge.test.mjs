@@ -104,3 +104,36 @@ test('invalid integration inputs fail early', () => {
   assert.throws(() => bridge.renderFrame({}, {}, { frameElapsedMs: -1 }), /frameElapsedMs/);
   bridge.dispose();
 });
+
+
+test('owner system metrics are snapshotted into live reports without mutating renderer state', () => {
+  const renderer = makeRenderer();
+  const samples = { shadowUpdates: 2, reflectionUpdates: 1, particleCount: 48, morphTransientBytes: 1024 };
+  let latest;
+  const bridge = createRenderLoopBridge({
+    renderer, gl: null, now: () => 1,
+    readSystemMetrics: () => samples,
+    onReport: report => { latest = report; }
+  });
+  bridge.renderFrame({}, {}, { timestamp: 0 });
+  assert.deepEqual(latest.systemMetrics, samples);
+  assert.notEqual(latest.systemMetrics, samples);
+  samples.shadowUpdates = 9;
+  assert.equal(latest.systemMetrics.shadowUpdates, 2);
+  assert.equal(bridge.report().systemMetrics.shadowUpdates, 9);
+  bridge.dispose();
+});
+
+test('system metrics callback failures are reported and do not break rendering', () => {
+  const renderer = makeRenderer();
+  const bridge = createRenderLoopBridge({
+    renderer, gl: null, readSystemMetrics() { throw new Error('metrics unavailable'); }
+  });
+  bridge.renderFrame({}, {}, { timestamp: 0 });
+  assert.deepEqual(bridge.report().systemMetrics, { error: 'metrics unavailable' });
+  bridge.dispose();
+});
+
+test('system metrics callback must be callable when supplied', () => {
+  assert.throws(() => createRenderLoopBridge({ renderer: makeRenderer(), readSystemMetrics: true }), /readSystemMetrics/);
+});

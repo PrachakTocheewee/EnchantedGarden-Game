@@ -101,7 +101,7 @@ export function createWaterCreaturesRendererBridge({
         heading: pose.heading, pitch: pose.pitch, roll: pose.roll,
         speed: pose.speed, phase: pose.phase, finPhase: pose.finPhase,
         swimOwned: pose.owned !== false, morphOwned: pose.owned === false,
-        depthMeters: Number.isFinite(pose.depth) ? pose.depth : undefined,
+        depthMeters: Number.isFinite(pose.depth) ? pose.depth * scale : undefined,
       });
       handle?.setLOD?.(lod.koi ?? 'auto');
     }

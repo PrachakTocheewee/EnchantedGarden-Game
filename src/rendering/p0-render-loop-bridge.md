@@ -7,7 +7,17 @@ Status: opt-in adapter and Node contract tests exist. This is not proof that the
 Create the bridge once after WebGLRenderer and the existing prewarm queue are ready. The bridge owns neither RAF nor scene updates:
 
 ```js
-const diagnostics = createRenderLoopBridge({ renderer, prewarmQueue, onReport: report => performanceHud?.update(report) });
+const diagnostics = createRenderLoopBridge({
+  renderer,
+  prewarmQueue,
+  readSystemMetrics: () => ({
+    shadowUpdates: shadowSystem.updateCount,
+    reflectionUpdates: waterSystem.reflectionUpdateCount,
+    particleCount: particleSystem.activeCount,
+    morphTransientBytes: dragonMorphController.transientBytes
+  }),
+  onReport: report => performanceHud?.update(report)
+});
 function animate(timestamp) {
   requestAnimationFrame(animate);
   controls.update();

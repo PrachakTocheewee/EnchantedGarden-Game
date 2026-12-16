@@ -24,7 +24,7 @@ test('adapts the real feature signatures and routes shared shore PBR materials',
  assert.equal(f.calls.filter(x=>x[0]==='sakura').length,1,'signature sakura module owns the approved pair');
  assert.equal(s1.group.children.length,1);assert.equal(s2.group.children.length,0);
  s1.update(1/60,ctx.environment,ctx.clock);w.update(1/60,ctx.environment,ctx.clock);
- const p=b.petals({},ctx);p.update(1/60,ctx.environment);const c=b.cliffs({},ctx),bank=b.bank({},ctx);
+ const p=b.petals({},ctx);p.update(1/60,ctx.environment);const c=b.cliffs({},ctx),bank=b.bank({cliffHandle:c},ctx);
  assert.equal(p.group.children.length,1,'detached petal mesh is mounted');
  assert.equal(c.group.children.length,1,'detached cliff mesh is mounted');
  assert.equal(bank.group.children.length,1,'detached bank dressing group is mounted');
@@ -39,7 +39,12 @@ test('adapts the real feature signatures and routes shared shore PBR materials',
  assert.equal(bankCall.assets.rock[0].provenance.version,'1.0.0');
  assert.deepEqual(bankCall.treeAnchors,[{x:1,z:3,radius:2},{x:-1,z:3,radius:2},{x:4,z:6,radius:3}], 'bank dressing receives real tree-root exclusion anchors');
  assert.deepEqual(bankCall.paths,ctx.paths, 'path clearance contract is forwarded unchanged to bank placement');
+ assert.equal(bankCall.cliffHandle,c,'bank placement receives the exact live waterfall-cliff handle for exclusion');
  s1.dispose();s2.dispose();w.dispose();p.dispose();
+});
+test('fails closed when bank dressing has no cliff exclusion handle',()=>{
+ const f=fixture(),b=createSanctuaryFeatureBuilders({three:f.three,parent:f.parent,features:f.features,materials:f.materials,layout:f.layout,bankAssets:f.assets,bankAssetManifest:f.manifest,shoreMaterials:f.shoreMaterials});
+ assert.throws(()=>b.bank({}, {layout:f.layout,quality:'Medium',placements:{sakura:[],willow:[]},paths:[],protectedPlacements:[]}),/waterfall cliff handle/);
 });
 test('fails closed when bank asset provenance, version or shared shore PBR is missing',()=>{
  const f=fixture();delete f.manifest.fern;

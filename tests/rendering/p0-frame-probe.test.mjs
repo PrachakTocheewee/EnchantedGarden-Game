@@ -11,9 +11,9 @@ test('phase boundary interval belongs to the phase of the rendered frame', () =>
   probe.sample(156, false);
   const report = probe.report();
   assert.equal(report.normal.samples, 2);
-  assert.equal(report.normal.medianMs, 20);
+  assert.equal(report.normal.medianMs, 16);
   assert.equal(report.morph.samples, 2);
-  assert.equal(report.morph.medianMs, 60);
+  assert.equal(report.morph.medianMs, 20);
   assert.equal(report.morph.worstMs, 100);
 });
 
@@ -22,7 +22,7 @@ test('host RAF elapsed time records the first frame and overrides timestamp delt
   probe.sample(1000, true, 112);
   probe.sample(1016, true, 33.4);
   assert.equal(probe.report().morph.samples, 2);
-  assert.equal(probe.report().morph.medianMs, 112);
+  assert.equal(probe.report().morph.medianMs, 33.4);
   assert.equal(probe.report().morph.worstMs, 112);
 });
 

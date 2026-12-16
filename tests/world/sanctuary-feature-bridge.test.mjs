@@ -19,7 +19,7 @@ function fixture(){
 }
 test('adapts the real feature signatures and routes shared shore PBR materials',()=>{
  const f=fixture(),b=createSanctuaryFeatureBuilders({three:f.three,parent:f.parent,features:f.features,materials:f.materials,layout:f.layout,bankAssets:f.assets,bankAssetManifest:f.manifest,shoreMaterials:f.shoreMaterials});
- const ctx={layout:f.layout,quality:'Medium',placements:{sakura:[{position:{x:1,y:2,z:3},rootRadius:2},{position:{x:-1,y:2,z:3},rootRadius:2}],willow:[{position:{x:4,y:5,z:6},rootRadius:3,seed:12}]},environment:{wind:{strength:.7}},clock:{elapsed:2}};
+ const ctx={layout:f.layout,quality:'Medium',paths:[{points:[{x:0,y:0,z:0},{x:0,y:0,z:10}],width:4}],placements:{sakura:[{position:{x:1,y:2,z:3},rootRadius:2},{position:{x:-1,y:2,z:3},rootRadius:2}],willow:[{position:{x:4,y:5,z:6},rootRadius:3,seed:12}]},environment:{wind:{strength:.7}},clock:{elapsed:2}};
  const s1=b.sakura(ctx.placements.sakura[0],ctx),s2=b.sakura(ctx.placements.sakura[1],ctx),w=b.willow(ctx.placements.willow[0],ctx);
  assert.equal(f.calls.filter(x=>x[0]==='sakura').length,1,'signature sakura module owns the approved pair');
  assert.equal(s1.group.children.length,1);assert.equal(s2.group.children.length,0);
@@ -38,7 +38,7 @@ test('adapts the real feature signatures and routes shared shore PBR materials',
  assert.equal(bankCall.assets.rock[0].provenance.license,'CC0-1.0');
  assert.equal(bankCall.assets.rock[0].provenance.version,'1.0.0');
  assert.deepEqual(bankCall.treeAnchors,[{x:1,z:3,radius:2},{x:-1,z:3,radius:2},{x:4,z:6,radius:3}], 'bank dressing receives real tree-root exclusion anchors');
- assert.deepEqual(bankCall.paths,[], 'path clearance contract is forwarded unchanged to bank placement');
+ assert.deepEqual(bankCall.paths,ctx.paths, 'path clearance contract is forwarded unchanged to bank placement');
  s1.dispose();s2.dispose();w.dispose();p.dispose();
 });
 test('fails closed when bank asset provenance, version or shared shore PBR is missing',()=>{

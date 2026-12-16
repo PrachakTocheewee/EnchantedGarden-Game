@@ -2,8 +2,8 @@ import { createFrameProbe } from './p0-frame-probe.mjs';
 import { createGpuProbe, readRenderCounters } from './p0-gpu-probe.mjs';
 import { createEventProbe } from './p0-event-probe.mjs';
 
-// Opt-in bridge for an existing RAF loop. The caller may pass its complete render
-// pipeline (e.g. EffectComposer) so CPU/GPU timings cover the same work as the frame.
+// Opt-in bridge for an existing RAF loop. Pass frameElapsedMs from the host RAF
+// loop when available; it includes update, controls and render work, not just draw().
 export function createRenderLoopBridge({
   renderer,
   gl = renderer?.getContext?.(),
@@ -52,7 +52,9 @@ export function createRenderLoopBridge({
       morphStartedAt = null;
       morphEventToken = null;
     }
-    frames.sample(timestamp, morphActive);
+    // Attribute the interval to the phase active for this rendered frame. An
+    // explicit host measurement also records the first sample and full-frame cost.
+    frames.sample(timestamp, morphActive, frameElapsedMs);
     if (gpu) gpu.begin(morphActive ? 'morph' : 'normal');
     const cpuStart = now();
     let succeeded = false;
@@ -66,8 +68,7 @@ export function createRenderLoopBridge({
         gpu.end();
         gpu.poll((phase, gpuMs) => { latestGpu[phase] = gpuMs; });
       }
-      // Never spend more CPU on speculative work after a failed render. If the
-      // host loop knows total frame elapsed time, pass it to avoid overbooking.
+      // Never spend more CPU on speculative work after a failed render.
       if (succeeded && prewarmQueue) {
         prewarmQueue.tick({
           morph: morphActive,

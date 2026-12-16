@@ -12,7 +12,8 @@ function validateBankAssets(assets,manifest){
     variants.forEach((asset,i)=>{
       if(!asset?.geometry)throw new TypeError('bank asset geometry missing: '+kind+'['+i+']');
       const record=records[i];
-      if(!record?.source||!record?.license)throw new Error('bank asset source/license not recorded: '+kind+'['+i+']');
+      if(!record?.source||!record?.license||!record?.version)
+        throw new Error('bank asset source/license/version not recorded: '+kind+'['+i+']');
     });
   }
 }

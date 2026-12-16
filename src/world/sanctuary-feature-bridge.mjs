@@ -76,7 +76,12 @@ export function createSanctuaryFeatureBuilders({
       const mount=root(three),treeAnchors=(context.placements.sakura??[]).map(p=>({x:positionOf(p).x,z:positionOf(p).z,radius:p.rootRadius}));
       for(const p of context.placements.willow??[]){const q=positionOf(p);treeAnchors.push({x:q.x,z:q.z,radius:p.rootRadius});}
       const bankPaths=context.paths??paths;
-      const handle=bank.buildBankInstances(three,mount,{assets:bankVariants,layout:context.layout,quality:context.quality,paths:bankPaths,treeAnchors,protectedPlacements:context.protectedPlacements});
+      // The bank placer needs the actual cliff handle to reserve the waterfall
+      // face, toe and impact apron. Passing only tree/path anchors lets dressing
+      // props creep into the waterfall silhouette and its high-flow corridor.
+      const cliffHandle=options?.cliffHandle;
+      if(!cliffHandle)throw new Error('bank dressing requires the mounted waterfall cliff handle');
+      const handle=bank.buildBankInstances(three,mount,{assets:bankVariants,layout:context.layout,quality:context.quality,paths:bankPaths,treeAnchors,protectedPlacements:context.protectedPlacements,cliffHandle});
       if(handle.missing?.length){handle.dispose();throw new Error('bank dressing assets missing: '+handle.missing.join(', '));}
       mountHandle(mount,handle,'bank dressing');
       return {group:mount,dispose(){handle.dispose();}};

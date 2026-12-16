@@ -75,7 +75,8 @@ export function createSanctuaryFeatureBuilders({
     bank(options,context){
       const mount=root(three),treeAnchors=(context.placements.sakura??[]).map(p=>({x:positionOf(p).x,z:positionOf(p).z,radius:p.rootRadius}));
       for(const p of context.placements.willow??[]){const q=positionOf(p);treeAnchors.push({x:q.x,z:q.z,radius:p.rootRadius});}
-      const handle=bank.buildBankInstances(three,mount,{assets:bankVariants,layout:context.layout,quality:context.quality,paths,treeAnchors});
+      const bankPaths=context.paths??paths;
+      const handle=bank.buildBankInstances(three,mount,{assets:bankVariants,layout:context.layout,quality:context.quality,paths:bankPaths,treeAnchors,protectedPlacements:context.protectedPlacements});
       if(handle.missing?.length){handle.dispose();throw new Error('bank dressing assets missing: '+handle.missing.join(', '));}
       mountHandle(mount,handle,'bank dressing');
       return {group:mount,dispose(){handle.dispose();}};

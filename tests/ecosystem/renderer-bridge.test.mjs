@@ -102,3 +102,18 @@ test('rolls back optics and bound handles when optics attach partially fails', (
   assert.equal(f.calls.filter((x) => x[0] === 'koi-handle-dispose').length, 1);
   assert.equal(f.calls.filter((x) => x[0] === 'fauna-handle-dispose').length, 1);
 });
+
+test('continues releasing every renderer resource when individual teardown hooks throw', () => {
+  const f = fixture();
+  f.systems.waterOptics.detach = () => { f.calls.push(['optics-detach-failed']); throw new Error('detach failed'); };
+  f.binders.bindKoi = () => ({ dispose: () => { f.calls.push(['koi-handle-failed']); throw new Error('koi handle failed'); } });
+  f.binders.bindFauna = () => ({ dispose: () => { f.calls.push(['fauna-handle-dispose']); } });
+  const bridge = createWaterCreaturesRendererBridge(f);
+  assert.throws(() => bridge.dispose(), AggregateError);
+  assert.equal(bridge.disposed, true);
+  assert.ok(f.calls.some((x) => x[0] === 'fauna-handle-dispose'));
+  assert.ok(f.calls.some((x) => x[0] === 'betta-dispose'));
+  assert.ok(f.calls.some((x) => x[0] === 'waterfall-dispose'));
+  assert.equal(bridge.update({ deltaSeconds: 1 / 60, elapsedSeconds: 1 }), false);
+  assert.doesNotThrow(() => bridge.dispose());
+});

@@ -1,6 +1,15 @@
 // Adapts the existing sanctuary feature modules to the world-owned staging seam.
 function need(value,label){if(!value)throw new TypeError('missing '+label);return value;}
 function root(T){return new T.Group();}
+function mountHandle(mount,handle,label){
+  const object=handle?.group??handle?.mesh??handle?.object;
+  if(!object)return;
+  // Feature modules may mount themselves; mount only detached roots to avoid duplicates.
+  if(object.parent===mount)return;
+  if(Array.isArray(mount.children)&&mount.children.includes(object))return;
+  if(typeof mount.add!=='function')throw new TypeError(label+' mount requires Group.add');
+  mount.add(object);
+}
 function positionOf(placement){return placement.position ?? placement;}
 function validateBankAssets(assets,manifest){
   need(assets,'licensed bank asset set');need(manifest,'bank asset provenance manifest');
@@ -48,16 +57,19 @@ export function createSanctuaryFeatureBuilders({
     willow(placement,context){
       const mount=root(three),p=positionOf(placement);
       const handle=willow.buildWillow(three,mount,{seed:placement.seed??79,height:placement.height??13,quality:context.quality,barkMaterial:bark,leafMaterial:leaf});
+      mountHandle(mount,handle,'willow');
       handle.group.position.set(p.x,p.y,p.z);
       return {group:mount,update(dt,env,clock){handle.updateWind(clock.elapsed,env.wind.strength);},dispose(){handle.dispose();}};
     },
     petals(options,context){
       const mount=root(three),pair=sakuraHandle?.pair??[];
       const handle=petals.buildSakuraPetals(three,mount,pair,{layout:context.layout,quality:context.quality,blossomMaterial:blossom});
+      mountHandle(mount,handle,'petals');
       return {group:mount,update(dt,env){handle.update(dt,{wind:env.wind.strength});},dispose(){handle.dispose();}};
     },
     cliffs(options,context){
       const mount=root(three),handle=cliffs.buildWaterfallCliffs(three,mount,rock,{layout:context.layout,quality:context.quality});
+      mountHandle(mount,handle,'cliffs');
       return {group:mount,dispose(){handle.dispose();}};
     },
     bank(options,context){
@@ -65,6 +77,7 @@ export function createSanctuaryFeatureBuilders({
       for(const p of context.placements.willow??[]){const q=positionOf(p);treeAnchors.push({x:q.x,z:q.z,radius:p.rootRadius});}
       const handle=bank.buildBankInstances(three,mount,{assets:bankVariants,layout:context.layout,quality:context.quality,paths,treeAnchors});
       if(handle.missing?.length){handle.dispose();throw new Error('bank dressing assets missing: '+handle.missing.join(', '));}
+      mountHandle(mount,handle,'bank dressing');
       return {group:mount,dispose(){handle.dispose();}};
     }
   };

@@ -11,7 +11,7 @@ function fixture(){
     willow:{buildWillow(T,mount,opts){calls.push(['willow',mount,opts]);const h=make('willow');mount.add(h.group);return h;}},
     petals:{buildSakuraPetals(T,mount,pair,opts){calls.push(['petals',pair.length,mount,opts]);const h={mesh:{},update(dt,s){calls.push(['petal-update',dt,s]);},dispose(){calls.push(['petals','dispose']);}};mount.add(h.mesh);return h;}},
     cliffs:{buildWaterfallCliffs(T,mount,material,opts){calls.push(['cliffs',mount,material,opts]);const h={mesh:{},dispose(){calls.push(['cliffs','dispose']);}};mount.add(h.mesh);return h;}},
-    bank:{buildBankInstances(T,mount,opts){calls.push(['bank',mount,opts]);return {missing:[],dispose(){calls.push(['bank','dispose']);}};}}
+    bank:{buildBankInstances(T,mount,opts){calls.push(['bank',mount,opts]);return {group:{id:'bank-root'},missing:[],dispose(){calls.push(['bank','dispose']);}};}}
   };
   const kinds=['rock','moss','fern','sedge','root','gravel'],assets={},manifest={},shoreMaterials={};
   for(const kind of kinds){assets[kind]=[{geometry:{id:kind},material:{id:'fallback-'+kind}}];manifest[kind]=[{source:'https://assets.example/'+kind+'.glb',license:'CC0-1.0',version:'1.0.0'}];shoreMaterials[kind]={id:'shore-pbr-'+kind};}
@@ -24,9 +24,13 @@ test('adapts the real feature signatures and routes shared shore PBR materials',
  assert.equal(f.calls.filter(x=>x[0]==='sakura').length,1,'signature sakura module owns the approved pair');
  assert.equal(s1.group.children.length,1);assert.equal(s2.group.children.length,0);
  s1.update(1/60,ctx.environment,ctx.clock);w.update(1/60,ctx.environment,ctx.clock);
- const p=b.petals({},ctx);p.update(1/60,ctx.environment);b.cliffs({},ctx);b.bank({},ctx);
+ const p=b.petals({},ctx);p.update(1/60,ctx.environment);const c=b.cliffs({},ctx),bank=b.bank({},ctx);
+ assert.equal(p.group.children.length,1,'detached petal mesh is mounted');
+ assert.equal(c.group.children.length,1,'detached cliff mesh is mounted');
+ assert.equal(bank.group.children.length,1,'detached bank dressing group is mounted');
  assert.ok(f.calls.some(x=>x[0]==='petals'&&x[1]===2));
  assert.ok(f.calls.some(x=>x[0]==='position'&&x[1]===4));
+ assert.equal(w.group.children.length,1,'detached willow feature root is mounted into its adapter group');
  assert.ok(f.calls.some(x=>x[0]==='cliffs'&&x[2]===f.materials.rock));
  const bankCall=f.calls.find(x=>x[0]==='bank')[2];
  assert.equal(bankCall.assets.rock[0].material,f.shoreMaterials.rock);

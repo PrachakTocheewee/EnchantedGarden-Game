@@ -7,19 +7,11 @@
  * binders, and a runtime water-optics attach/detach implementation. The GLSL
  * shader file alone is intentionally not treated as a runtime adapter.
  */
-import { createKoiSwim } from '../../3d-lab/koi-native-swim.mjs';
-import { createKoiMicroLibrary } from '../../3d-lab/koi-microdetail.mjs';
-import { nativeBettaAnchors } from '../../3d-lab/native-betta-habitat.mjs';
-import { buildNativeBettas } from '../../3d-lab/native-betta-renderer.mjs';
-import { createFaunaMotion } from '../../3d-lab/sanctuary-fauna-motion.mjs';
-import { buildImpactPoints } from '../../3d-lab/waterfall-impact-fx.mjs';
 import { createWaterCreaturesSystemAdapters } from './system-adapters.mjs';
 import { createWaterCreaturesRendererBridge } from './renderer-bridge.mjs';
 
-const nativeFactories = Object.freeze({
-  createKoiSwim, createKoiMicroLibrary, nativeBettaAnchors,
-  buildNativeBettas, createFaunaMotion, buildImpactPoints,
-});
+// Supply the existing module exports from the integration scene. This task
+// branch intentionally does not copy files owned by feature/forest-blockout.
 
 function requireFunction(name, value) {
   if (typeof value !== 'function') throw new TypeError(name + ' must be a function');
@@ -36,8 +28,8 @@ function requireObject(name, value) {
 export function createNativeWaterCreaturesStage({
   THREE, scene, bettaHabitat, waterOptics, binders,
   waterMaterials = [], layout, quality = 'Medium', worldScale = 1,
-  waterContext = null, koiOptions = {}, faunaOptions = {},
-  waterfallOptions = {}, factories = nativeFactories,
+  waterContext = null, koiOptions = {},
+  waterfallOptions = {}, factories,
 } = {}) {
   requireObject('THREE', THREE);
   requireObject('scene', scene);
@@ -45,7 +37,10 @@ export function createNativeWaterCreaturesStage({
   requireObject('waterOptics runtime', waterOptics);
   requireObject('binders', binders);
   requireObject('factories', factories);
-  for (const name of Object.keys(nativeFactories)) requireFunction('factories.' + name, factories[name]);
+  for (const name of ['createKoiSwim', 'createKoiMicroLibrary', 'nativeBettaAnchors',
+    'buildNativeBettas', 'createFaunaMotion', 'buildImpactPoints']) {
+    requireFunction('factories.' + name, factories[name]);
+  }
   if (!Array.isArray(waterMaterials)) throw new TypeError('waterMaterials must be an array');
 
   let koiMicrodetail, bettaRenderer, waterfallRenderer, adapters, bridge;

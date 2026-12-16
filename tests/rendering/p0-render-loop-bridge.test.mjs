@@ -137,3 +137,20 @@ test('system metrics callback failures are reported and do not break rendering',
 test('system metrics callback must be callable when supplied', () => {
   assert.throws(() => createRenderLoopBridge({ renderer: makeRenderer(), readSystemMetrics: true }), /readSystemMetrics/);
 });
+
+test('prewarm budget uses the full RAF interval when host omits elapsed time', () => {
+  const renderer = makeRenderer();
+  let t = 0;
+  const observed = [];
+  const bridge = createRenderLoopBridge({
+    renderer,
+    gl: null,
+    now: () => ++t,
+    prewarmQueue: { pending: 1, tick(options) { observed.push(options.frameMs); } }
+  });
+  bridge.renderFrame({}, {}, { timestamp: 100 });
+  bridge.renderFrame({}, {}, { timestamp: 118 });
+  assert.deepEqual(observed, [1, 18]);
+  assert.equal(bridge.report().frameIntervalMs, 18);
+  bridge.dispose();
+});

@@ -177,6 +177,7 @@ export function createInputState() {
   const keys = new Set();
   const touch = { forward: 0, strafe: 0, sprint: false, jumpPressed: false };
   let jumpQueued = false;
+  let touchJumpHeld = false;
 
   const keyMap = new Map([
     ["KeyW", ["forward", 1]], ["ArrowUp", ["forward", 1]],
@@ -186,15 +187,18 @@ export function createInputState() {
   ]);
 
   function keyDown(code) {
+    const wasDown = keys.has(code);
     keys.add(code);
-    if (code === "Space") jumpQueued = true;
+    if (code === "Space" && !wasDown) jumpQueued = true;
   }
   function keyUp(code) { keys.delete(code); }
   function setTouch(next = {}) {
     touch.forward = clamp(finite(next.forward), -1, 1);
     touch.strafe = clamp(finite(next.strafe), -1, 1);
     touch.sprint = Boolean(next.sprint);
-    if (next.jumpPressed) jumpQueued = true;
+    const jumpHeld = Boolean(next.jumpPressed);
+    if (jumpHeld && !touchJumpHeld) jumpQueued = true;
+    touchJumpHeld = jumpHeld;
   }
   function snapshot() {
     let forward = touch.forward, strafe = touch.strafe;
@@ -214,7 +218,7 @@ export function createInputState() {
     jumpQueued = false;
     return result;
   }
-  function clear() { keys.clear(); touch.forward = 0; touch.strafe = 0; touch.sprint = false; jumpQueued = false; }
+  function clear() { keys.clear(); touch.forward = 0; touch.strafe = 0; touch.sprint = false; touchJumpHeld = false; jumpQueued = false; }
   return Object.freeze({ keyDown, keyUp, setTouch, snapshot, clear });
 }
 

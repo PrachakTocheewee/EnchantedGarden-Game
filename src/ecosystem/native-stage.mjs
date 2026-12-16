@@ -69,9 +69,12 @@ export function createNativeWaterCreaturesStage({
   } catch (error) {
     const cleanupErrors = [];
     try { bridge?.dispose(); } catch (e) { cleanupErrors.push(e); }
-    try { adapters?.dispose(); } catch (e) { cleanupErrors.push(e); }
-    try { bettaRenderer?.dispose?.(); } catch (e) { cleanupErrors.push(e); }
-    try { waterfallRenderer?.dispose?.(); } catch (e) { cleanupErrors.push(e); }
+    if (adapters) {
+      try { adapters.dispose(); } catch (e) { cleanupErrors.push(e); }
+    } else {
+      try { bettaRenderer?.dispose?.(); } catch (e) { cleanupErrors.push(e); }
+      try { waterfallRenderer?.dispose?.(); } catch (e) { cleanupErrors.push(e); }
+    }
     try { koiMicrodetail?.dispose?.(); } catch (e) { cleanupErrors.push(e); }
     if (cleanupErrors.length) throw new AggregateError([error, ...cleanupErrors],
       'native ecosystem stage failed and rollback was incomplete');

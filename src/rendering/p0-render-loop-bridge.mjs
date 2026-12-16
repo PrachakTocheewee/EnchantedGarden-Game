@@ -2,8 +2,8 @@ import { createFrameProbe } from './p0-frame-probe.mjs';
 import { createGpuProbe, readRenderCounters } from './p0-gpu-probe.mjs';
 import { createEventProbe } from './p0-event-probe.mjs';
 
-// Opt-in bridge for an existing RAF loop. Pass frameElapsedMs from the host RAF
-// loop when available; it includes update, controls and render work, not just draw().
+// Opt-in bridge for an existing RAF loop. The host remains responsible for RAF,
+// scene updates and choosing the exact render pipeline.
 export function createRenderLoopBridge({
   renderer,
   gl = renderer?.getContext?.(),
@@ -11,12 +11,14 @@ export function createRenderLoopBridge({
   now = () => globalThis.performance?.now?.() ?? Date.now(),
   reportIntervalMs = 1000,
   onReport = null,
+  readSystemMetrics = null,
   maxGpuQueries = 6,
   eventCapacity = 256
 } = {}) {
   if (!renderer?.render || !renderer?.info) throw new TypeError('renderer with render() and info is required');
   if (!Number.isFinite(reportIntervalMs) || reportIntervalMs < 100) throw new RangeError('reportIntervalMs');
   if (onReport !== null && typeof onReport !== 'function') throw new TypeError('onReport');
+  if (readSystemMetrics !== null && typeof readSystemMetrics !== 'function') throw new TypeError('readSystemMetrics');
   const frames = createFrameProbe();
   const events = createEventProbe({ capacity: eventCapacity, now });
   const gpu = gl ? createGpuProbe(gl, maxGpuQueries) : null;
@@ -27,6 +29,19 @@ export function createRenderLoopBridge({
   let morphEventToken = null;
   let disposed = false;
   const latestGpu = { normal: null, morph: null };
+
+  function readMetrics() {
+    if (!readSystemMetrics) return null;
+    try {
+      const metrics = readSystemMetrics();
+      // Snapshot only: do not retain mutable scene-owned objects in reports.
+      if (metrics === null || metrics === undefined) return null;
+      if (typeof metrics !== 'object' || Array.isArray(metrics)) throw new TypeError('system metrics must be an object');
+      return { ...metrics };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) };
+    }
+  }
 
   function renderFrame(scene, camera, {
     timestamp = now(),
@@ -52,8 +67,6 @@ export function createRenderLoopBridge({
       morphStartedAt = null;
       morphEventToken = null;
     }
-    // Attribute the interval to the phase active for this rendered frame. An
-    // explicit host measurement also records the first sample and full-frame cost.
     frames.sample(timestamp, morphActive, frameElapsedMs);
     if (gpu) gpu.begin(morphActive ? 'morph' : 'normal');
     const cpuStart = now();
@@ -68,7 +81,6 @@ export function createRenderLoopBridge({
         gpu.end();
         gpu.poll((phase, gpuMs) => { latestGpu[phase] = gpuMs; });
       }
-      // Never spend more CPU on speculative work after a failed render.
       if (succeeded && prewarmQueue) {
         prewarmQueue.tick({
           morph: morphActive,
@@ -92,6 +104,7 @@ export function createRenderLoopBridge({
           gpuTimerSupported: gpu?.supported ?? false,
           prewarmPending: prewarmQueue?.pending ?? 0,
           jsHeapBytes: globalThis.performance?.memory?.usedJSHeapSize ?? null,
+          systemMetrics: readMetrics(),
           events: events.report()
         };
         previousTextures = textures;
@@ -113,6 +126,7 @@ export function createRenderLoopBridge({
         gpuMs: { normal: latestGpu.normal, morph: latestGpu.morph },
         gpuTimerSupported: gpu?.supported ?? false,
         prewarmPending: prewarmQueue?.pending ?? 0,
+        systemMetrics: readMetrics(),
         events: events.report()
       };
     },

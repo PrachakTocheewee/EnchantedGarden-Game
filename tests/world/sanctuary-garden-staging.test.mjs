@@ -24,7 +24,7 @@ test('mounts existing tree, petal, cliff and bank builders without owning their 
   assert.equal(f.events.filter(e=>e[0]==='dispose').length,5);
 });
 
-test('rejects sakura/willow roots that intrude into protected route, water or gate zones',()=>{
+test('forwards validated path corridors to bank and downstream builders',()=>{\n  const paths=[{id:'pond-walk',width:4,points:[{x:0,y:0,z:0},{x:0,y:0,z:20}]}];\n  const f=fixture({paths});\n  const stage=createSanctuaryGardenStaging(f);\n  const bank=f.events.find(e=>e[0]==='add'&&e[1].name==='bank');\n  assert.deepEqual(bank[1].args[0].paths,paths);\n  stage.dispose();\n});\n\ntest('rejects malformed path corridor contracts before mounting',()=>{\n  const f=fixture({paths:[{width:0,points:[{x:0,y:0,z:0},{x:1,y:0,z:1}]}]});\n  assert.throws(()=>createSanctuaryGardenStaging(f),/positive width/);\n  assert.equal(f.events.length,0);\n});\n\ntest('rejects sakura/willow roots that intrude into protected route, water or gate zones',()=>{
   const f=fixture({isPlacementClear:()=>false});
   assert.throws(()=>createSanctuaryGardenStaging(f),/protected path, water channel or Dragon Gate/);
   assert.equal(f.events.length,0);

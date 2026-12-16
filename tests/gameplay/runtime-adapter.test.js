@@ -39,7 +39,7 @@ test("runtime connects keyboard movement, sprint and host collision adapter", ()
 
 test("runtime connects virtual touch stick and one-shot jump input", () => {
   const runtime = createGameplayRuntime({ world: makeWorld() });
-  runtime.tick(1 / 60); // collision adapter establishes grounded state
+  runtime.tick(1 / 60);
   runtime.setMoveInput({ forward: 0.75, strafe: -0.25, sprint: true, jumpPressed: true });
   const state = runtime.tick(1 / 60);
   assert.ok(state.position.z < 0);
@@ -94,4 +94,40 @@ test("fullscreen actions delegate to host and disposal rejects further updates",
   runtime.dispose();
   assert.equal(runtime.disposed, true);
   assert.throws(() => runtime.tick(1 / 60), /disposed/);
+});
+
+test("pointer cancellation releases a camera drag without changing camera pose", () => {
+  const runtime = createGameplayRuntime({ world: makeWorld() });
+  runtime.pointerDown({ id: 9, x: 10, y: 10 });
+  assert.equal(runtime.pointerCancel(9), true);
+  const before = runtime.controller.getState();
+  runtime.pointerMove({ id: 9, x: 100, y: 100 });
+  assert.deepEqual(runtime.controller.getState(), before);
+  runtime.dispose();
+});
+
+test("input cancellation clears held keyboard and touch controls and camera gestures", () => {
+  const runtime = createGameplayRuntime({ world: makeWorld() });
+  runtime.keyDown("KeyW");
+  runtime.setMoveInput({ forward: 1, sprint: true });
+  runtime.pointerDown({ id: 2, x: 0, y: 0 });
+  runtime.cancelTransientInput();
+  const before = runtime.controller.getState();
+  const after = runtime.tick(1 / 60);
+  assert.deepEqual(after.position, before.position);
+  assert.equal(after.velocityY < 0, true); // gravity continues; horizontal input is gone
+  runtime.pointerMove({ id: 2, x: 200, y: 200 });
+  assert.equal(runtime.controller.getState().yaw, 0);
+  runtime.dispose();
+});
+
+test("touch cancellation is safe and resets movement state", () => {
+  const runtime = createGameplayRuntime({ world: makeWorld() });
+  runtime.setMoveInput({ forward: 1, strafe: 1, sprint: true });
+  runtime.touchStart([{ id: 1, x: 0, y: 0 }]);
+  runtime.touchCancel();
+  const before = runtime.controller.getState().position;
+  const after = runtime.tick(1 / 60).position;
+  assert.deepEqual(after, before);
+  runtime.dispose();
 });

@@ -53,6 +53,20 @@ test('skips background work when frame has no measured headroom', () => {
   assert.equal(f.adapter.lastSample.phases.background, undefined);
 });
 
+test('uses a fresh post-render RAF reading instead of stale pre-render headroom', () => {
+  const f = fixture();
+  let jobs = 0;
+  f.workQueue.enqueue(() => { jobs += 1; }, 'decode');
+  f.adapter.renderFrame({
+    render() { f.advance(8); },
+    // This pre-draw value looks safe, but the completed frame is already over budget.
+    frameElapsedMs: 10,
+    readFrameElapsedMs: () => 34
+  });
+  assert.equal(jobs, 0, 'must not add background work to an already over-budget frame');
+  assert.equal(f.adapter.lastSample.phases.background, undefined);
+});
+
 test('render errors propagate, close the profiler frame and never flush jobs', () => {
   const f = fixture();
   let jobs = 0;

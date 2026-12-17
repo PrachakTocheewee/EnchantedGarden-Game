@@ -68,7 +68,10 @@ test('P0 feature adapter forwards shared PBR, licensed asset provenance, tree-ro
   assert.deepEqual(bank.treeAnchors,[
     {x:1,z:2,radius:2},{x:-1,z:2,radius:2},{x:4,z:5,radius:3}
   ]);
-  assert.deepEqual(bank.paths,paths);
+  assert.equal(bank.paths[0],paths[0]);
+  assert.equal(bank.paths.length,paths.length+cliff.sites.length*2);
+  assert.ok(bank.paths.some(path=>path.id==='waterfall-cliff-keepout-'+cliff.sites[0].seed));
+  assert.ok(bank.paths.some(path=>path.id==='waterfall-cliff-keepout-cross-'+cliff.sites[0].seed));
   assert.equal(bank.assets.rock[0].material,shoreMaterials.rock);
   assert.equal(bank.assets.rock[0].geometry,assets.rock[0].geometry);
   assert.equal(bank.assets.rock[0].provenance.license,'CC0-1.0');

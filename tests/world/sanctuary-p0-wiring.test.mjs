@@ -40,7 +40,7 @@ test('P0 feature adapter forwards shared PBR, licensed asset provenance, tree-ro
     sakura:{buildSignatureSakura(T,mount){const h=make({pair:[{},{}]});mount.add(h.group);return h;}},
     willow:{buildWillow(T,mount){const h=make();mount.add(h.group);return h;}},
     petals:{buildSakuraPetals(T,mount,pair){assert.equal(pair.length,2);const h={mesh:{},update(){},dispose(){}};mount.add(h.mesh);return h;}},
-    cliffs:{buildWaterfallCliffs(T,mount){const h={mesh:{},dispose(){}};mount.add(h.mesh);return h;}},
+    cliffs:{buildWaterfallCliffs(T,mount){const h={mesh:{},sites:[{seed:314,x:12,z:-8,base:4,width:5,depth:3}],dispose(){}};mount.add(h.mesh);return h;}},
     bank:{buildBankInstances(T,mount,options){calls.push(options);return {group:{},missing:[],dispose(){}};}}
   };
   const bridge=createSanctuaryFeatureBuilders({

@@ -36,22 +36,30 @@ export function bindGameplayBrowserInput({
     runtime.keyDown(event.code);
   };
   const onKeyUp = event => {
-    if (MOVEMENT_CODES.has(event.code)) runtime.keyUp(event.code);
+    if (shouldHandle(event) && MOVEMENT_CODES.has(event.code)) runtime.keyUp(event.code);
   };
   const onBlur = () => runtime.cancelTransientInput();
   const onVisibility = () => {
     if (documentRef?.visibilityState === "hidden") onBlur();
   };
   const onPointerDown = event => {
+    if (!shouldHandle(event)) return;
     if (event.button !== undefined && event.button !== 0) return;
     element.setPointerCapture?.(event.pointerId);
     runtime.pointerDown({ id: event.pointerId ?? 0, x: event.clientX, y: event.clientY, button: event.button ?? 0 });
   };
-  const onPointerMove = event => runtime.pointerMove({
+  const onPointerMove = event => {
+    if (!shouldHandle(event)) return;
+    runtime.pointerMove({
     id: event.pointerId ?? 0, x: event.clientX, y: event.clientY
-  });
-  const onPointerUp = event => runtime.pointerUp(event.pointerId ?? 0);
-  const onPointerCancel = event => runtime.pointerCancel(event.pointerId ?? 0);
+    });
+  };
+  const onPointerUp = event => {
+    if (shouldHandle(event)) runtime.pointerUp(event.pointerId ?? 0);
+  };
+  const onPointerCancel = event => {
+    if (shouldHandle(event)) runtime.pointerCancel(event.pointerId ?? 0);
+  };
   const onWheel = event => {
     if (!shouldHandle(event)) return;
     event.preventDefault?.();

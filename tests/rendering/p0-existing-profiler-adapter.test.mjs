@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FrameProfiler, FrameWorkQueue } from '../../src/graphics/performance/frame-profiler.mjs';
+import { createExistingProfilerAdapter } from '../../src/rendering/p0-existing-profiler-adapter.mjs';
+
+function fixture() {
+  let clock = 0;
+  const now = () => clock;
+  const profiler = new FrameProfiler({ now });
+  const workQueue = new FrameWorkQueue({ now, budgetMs: 2, maxJobsPerFrame: 1 });
+  const renderer = { info: { render: { calls: 4, triangles: 900 } } };
+  const adapter = createExistingProfilerAdapter({ profiler, workQueue, renderer, targetFrameMs: 33.333 });
+  return { adapter, profiler, workQueue, renderer, advance(ms) { clock += ms; } };
+}
+
+test('uses the existing profiler and records the full frame including background slice', () => {
+  const f = fixture();
+  let jobs = 0;
+  f.workQueue.enqueue(() => { jobs += 1; f.advance(1); }, 'texture-decode');
+  const result = f.adapter.renderFrame({
+    render() { f.advance(10); return 'drawn'; },
+    frameElapsedMs: 20,
+    hostMetrics: { gpuMs: 4 }
+  });
+  assert.equal(result, 'drawn');
+  assert.equal(jobs, 1);
+  assert.equal(f.adapter.lastSample.phases.render, 10);
+  assert.equal(f.adapter.lastSample.phases.background, 1);
+  assert.equal(f.adapter.lastSample.gpuMs, 4);
+  assert.equal(f.adapter.snapshot().frameMs.worst, 11);
+});
+
+test('skips queued work during morph and keeps transient tagging intact', () => {
+  const f = fixture();
+  let jobs = 0;
+  f.workQueue.enqueue(() => { jobs += 1; }, 'noncritical-upload');
+  const token = f.adapter.beginTransient('dragon-morph');
+  f.adapter.renderFrame({ render() { f.advance(16); }, morphActive: true, frameElapsedMs: 16 });
+  assert.equal(jobs, 0);
+  assert.equal(f.adapter.lastSample.transient[0], 'dragon-morph');
+  f.adapter.endTransient(token);
+  f.adapter.renderFrame({ render() { f.advance(5); }, morphActive: false, frameElapsedMs: 20 });
+  assert.equal(jobs, 0, 'only 13.333ms headroom remains, below the 2ms?');
+});
+
+test('skips background work when frame has no measured headroom', () => {
+  const f = fixture();
+  let jobs = 0;
+  f.workQueue.enqueue(() => { jobs += 1; }, 'decode');
+  f.adapter.renderFrame({ render() { f.advance(1); }, frameElapsedMs: 32 });
+  assert.equal(jobs, 0);
+  assert.equal(f.adapter.lastSample.phases.background, undefined);
+});
+
+test('render errors propagate, close the profiler frame and never flush jobs', () => {
+  const f = fixture();
+  let jobs = 0;
+  f.workQueue.enqueue(() => { jobs += 1; }, 'decode');
+  assert.throws(() => f.adapter.renderFrame({
+    render() { f.advance(2); throw new Error('draw failed'); },
+    frameElapsedMs: 4
+  }), /draw failed/);
+  assert.equal(jobs, 0);
+  assert.equal(f.profiler.active.size, 0);
+  assert.equal(f.adapter.snapshot().sampleCount, 1);
+});
+
+test('validates inputs and disables use after disposal', () => {
+  const f = fixture();
+  assert.throws(() => f.adapter.renderFrame({ render: true }), /render callback/);
+  assert.throws(() => f.adapter.renderFrame({ render() {}, frameElapsedMs: -1 }), /frameElapsedMs/);
+  f.adapter.dispose();
+  assert.throws(() => f.adapter.renderFrame({ render() {} }), /disposed/);
+  assert.equal(f.workQueue.paused, true);
+});

@@ -40,7 +40,8 @@ test('skips queued work during morph and keeps transient tagging intact', () => 
   assert.equal(f.adapter.lastSample.transient[0], 'dragon-morph');
   f.adapter.endTransient(token);
   f.adapter.renderFrame({ render() { f.advance(5); }, morphActive: false, frameElapsedMs: 20 });
-  assert.equal(jobs, 0, 'only 13.333ms headroom remains, below the 2ms?');
+  assert.equal(jobs, 1, 'background work resumes after morph when headroom is available');
+  assert.equal(f.adapter.lastSample.phases.background, 0);
 });
 
 test('skips background work when frame has no measured headroom', () => {

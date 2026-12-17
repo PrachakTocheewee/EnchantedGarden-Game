@@ -32,6 +32,7 @@ export function createExistingProfilerAdapter({
     render,
     morphActive = false,
     frameElapsedMs = null,
+    readFrameElapsedMs = null,
     meta = {},
     hostMetrics = {}
   } = {}) {
@@ -41,6 +42,9 @@ export function createExistingProfilerAdapter({
     if (frameElapsedMs !== null &&
         (!Number.isFinite(frameElapsedMs) || frameElapsedMs < 0)) {
       throw new RangeError('frameElapsedMs must be non-negative');
+    }
+    if (readFrameElapsedMs !== null && typeof readFrameElapsedMs !== 'function') {
+      throw new TypeError('readFrameElapsedMs must be a function');
     }
 
     const frame = profiler.beginFrame({ ...meta, morphActive });
@@ -54,8 +58,17 @@ export function createExistingProfilerAdapter({
     } finally {
       // Do not inject background work during morph, after a failed draw, or
       // when the measured frame has insufficient headroom for one queue slice.
-      if (succeeded && !morphActive && frameElapsedMs !== null) {
-        const headroom = targetFrameMs - frameElapsedMs;
+      // Prefer a fresh post-draw RAF elapsed reading. A value captured before
+      // render is stale and can overestimate headroom by the entire draw cost.
+      let elapsedForBudget = frameElapsedMs;
+      if (succeeded && readFrameElapsedMs) {
+        try {
+          const measured = readFrameElapsedMs();
+          elapsedForBudget = Number.isFinite(measured) && measured >= 0 ? measured : null;
+        } catch { elapsedForBudget = null; }
+      }
+      if (succeeded && !morphActive && elapsedForBudget !== null) {
+        const headroom = targetFrameMs - elapsedForBudget;
         workQueue.setPaused(headroom < workQueue.budgetMs);
         if (!workQueue.paused) profiler.measure(frame, 'background', () => workQueue.flushFrame());
       }

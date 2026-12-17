@@ -75,12 +75,25 @@ export function createSanctuaryFeatureBuilders({
     bank(options,context){
       const mount=root(three),treeAnchors=(context.placements.sakura??[]).map(p=>({x:positionOf(p).x,z:positionOf(p).z,radius:p.rootRadius}));
       for(const p of context.placements.willow??[]){const q=positionOf(p);treeAnchors.push({x:q.x,z:q.z,radius:p.rootRadius});}
-      const bankPaths=context.paths??paths;
-      // The bank placer needs the actual cliff handle to reserve the waterfall
-      // face, toe and impact apron. Passing only tree/path anchors lets dressing
-      // props creep into the waterfall silhouette and its high-flow corridor.
+      const bankPaths=[...(context.paths??paths)];
+      // Convert the actual generated cliff footprints into protected path capsules.
+      // sanctuaryBankSites already excludes path corridors, so this keeps bank
+      // dressing off cliff meshes without modifying the Water team's module.
       const cliffHandle=options?.cliffHandle;
       if(!cliffHandle)throw new Error('bank dressing requires the mounted waterfall cliff handle');
+      for(const site of cliffHandle.sites??[]){
+        const radius=Math.hypot(site.width,site.depth)+1.25;
+        bankPaths.push({
+          id:'waterfall-cliff-keepout-'+site.seed,
+          width:radius*2,
+          points:[{x:site.x-radius,y:site.base,z:site.z},{x:site.x+radius,y:site.base,z:site.z}]
+        });
+        bankPaths.push({
+          id:'waterfall-cliff-keepout-cross-'+site.seed,
+          width:radius*2,
+          points:[{x:site.x,y:site.base,z:site.z-radius},{x:site.x,y:site.base,z:site.z+radius}]
+        });
+      }
       const handle=bank.buildBankInstances(three,mount,{assets:bankVariants,layout:context.layout,quality:context.quality,paths:bankPaths,treeAnchors,protectedPlacements:context.protectedPlacements,cliffHandle});
       if(handle.missing?.length){handle.dispose();throw new Error('bank dressing assets missing: '+handle.missing.join(', '));}
       mountHandle(mount,handle,'bank dressing');

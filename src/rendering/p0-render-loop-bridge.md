@@ -57,3 +57,22 @@ The owner should mark shader compile, texture upload, particle lifecycle, morph 
 ## Safety
 
 No scene/material/light/shadow/reflection/dragon design changes. No storage, network telemetry or deployment. Keep reports developer-only and bounded.
+
+
+## Existing profiler / work-queue adapter
+
+If the game already owns `FrameProfiler` and `FrameWorkQueue` from `src/graphics/performance/frame-profiler.mjs`, prefer `createExistingProfilerAdapter` rather than creating another frame sampler:
+
+```js
+const p0 = createExistingProfilerAdapter({ profiler, workQueue, renderer, targetFrameMs: 1000 / 30 });
+// Inside the existing RAF callback, around the same complete render pipeline:
+p0.renderFrame({
+  render: () => composer ? composer.render() : renderer.render(scene, camera),
+  morphActive: dragonMorphController.isActive(),
+  frameElapsedMs: performance.now() - frameStart,
+  meta: { scene: 'sanctuary' },
+  hostMetrics: { gpuMs: lastAvailableGpuQueryMs }
+});
+```
+
+This adapter delegates sampling and transient tags to the existing profiler. It pauses queued work during morph and only flushes it after a successful draw when measured frame headroom is at least the queue's configured slice. Supply a real RAF elapsed time; if omitted, queued work is skipped (fail-safe). It does not create RAF, modify choreography, or claim GPU timing unless the host supplies a measured value. Use this adapter OR the standalone `createRenderLoopBridge` path, not both, to avoid duplicate frame instrumentation.

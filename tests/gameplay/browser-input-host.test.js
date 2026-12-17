@@ -26,26 +26,59 @@ function makeRuntime() {
     pointerMove: sample => calls.push(["pointerMove", sample]),
     pointerUp: id => calls.push(["pointerUp", id]),
     pointerCancel: id => calls.push(["pointerCancel", id]),
+    touchStart: touches => calls.push(["touchStart", touches]),
+    touchMove: touches => calls.push(["touchMove", touches]),
+    touchEnd: touches => calls.push(["touchEnd", touches]),
+    touchCancel: () => calls.push(["touchCancel"]),
     wheel: delta => calls.push(["wheel", delta]),
     cancelTransientInput: () => calls.push(["cancel"])
   };
 }
 
-test("browser host forwards keyboard and pointer input and prevents game scroll", () => {
+test("browser host forwards keyboard and mouse pointer input and prevents game scroll", () => {
   const win = eventTarget(), doc = eventTarget({ visibilityState: "visible" });
+  const captures = [];
   const element = eventTarget({ ownerDocument: doc, setPointerCapture: id => captures.push(id) });
-  const captures = [], runtime = makeRuntime();
+  const runtime = makeRuntime();
   bindGameplayBrowserInput({ runtime, element, windowRef: win, documentRef: doc });
   let prevented = 0;
   win.emit("keydown", { code: "Space", preventDefault: () => prevented++ });
   win.emit("keyup", { code: "Space" });
-  element.emit("pointerdown", { pointerId: 4, clientX: 10, clientY: 20, button: 0 });
-  element.emit("pointermove", { pointerId: 4, clientX: 15, clientY: 24 });
-  element.emit("pointerup", { pointerId: 4 });
+  element.emit("pointerdown", { pointerId: 4, pointerType: "mouse", clientX: 10, clientY: 20, button: 0 });
+  element.emit("pointermove", { pointerId: 4, pointerType: "mouse", clientX: 15, clientY: 24 });
+  element.emit("pointerup", { pointerId: 4, pointerType: "mouse" });
   element.emit("wheel", { deltaY: 80, preventDefault: () => prevented++ });
   assert.equal(prevented, 2);
   assert.deepEqual(captures, [4]);
   assert.deepEqual(runtime.calls.map(call => call[0]), ["down", "up", "pointerDown", "pointerMove", "pointerUp", "wheel"]);
+});
+
+test("touch Pointer Events route one-finger orbit and two-finger pinch snapshots", () => {
+  const element = eventTarget({ ownerDocument: eventTarget(), setPointerCapture() {} });
+  const runtime = makeRuntime();
+  bindGameplayBrowserInput({ runtime, element, windowRef: eventTarget(), documentRef: element.ownerDocument });
+  element.emit("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 10, clientY: 10, button: 0 });
+  element.emit("pointermove", { pointerId: 1, pointerType: "touch", clientX: 20, clientY: 15 });
+  element.emit("pointerdown", { pointerId: 2, pointerType: "touch", clientX: 20, clientY: 115, button: 0 });
+  element.emit("pointermove", { pointerId: 2, pointerType: "touch", clientX: 20, clientY: 135 });
+  element.emit("pointerup", { pointerId: 2, pointerType: "touch" });
+  assert.deepEqual(runtime.calls.map(call => call[0]), ["touchStart", "touchMove", "touchStart", "touchMove", "touchEnd"]);
+  assert.equal(runtime.calls[2][1].length, 2);
+  assert.equal(runtime.calls[3][1].length, 2);
+  assert.equal(runtime.calls[4][1].length, 1);
+});
+
+test("touch cancellation and lost capture cancel gestures; blur clears touch state", () => {
+  const win = eventTarget(), doc = eventTarget({ visibilityState: "visible" });
+  const element = eventTarget({ ownerDocument: doc });
+  const runtime = makeRuntime();
+  const binding = bindGameplayBrowserInput({ runtime, element, windowRef: win, documentRef: doc });
+  element.emit("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 0, clientY: 0, button: 0 });
+  element.emit("lostpointercapture", { pointerId: 1, pointerType: "touch" });
+  element.emit("pointerdown", { pointerId: 2, pointerType: "touch", clientX: 0, clientY: 0, button: 0 });
+  win.emit("blur");
+  assert.deepEqual(runtime.calls.map(call => call[0]), ["touchStart", "touchCancel", "touchStart", "cancel"]);
+  binding.dispose();
 });
 
 test("blur and hidden document clear transient input; dispose removes listeners", () => {
@@ -63,15 +96,15 @@ test("blur and hidden document clear transient input; dispose removes listeners"
   assert.equal(runtime.calls.filter(call => call[0] === "cancel").length, 3);
 });
 
-test("non-primary pointer and inactive key events are ignored", () => {
+test("inactive keys and pointers are ignored", () => {
   const win = eventTarget(), doc = eventTarget(), element = eventTarget({ ownerDocument: doc });
   const runtime = makeRuntime();
   bindGameplayBrowserInput({ runtime, element, windowRef: win, documentRef: doc, shouldHandle: () => false });
   win.emit("keydown", { code: "KeyW" });
   win.emit("keyup", { code: "KeyW" });
-  element.emit("pointerdown", { pointerId: 2, button: 0, clientX: 0, clientY: 0 });
-  element.emit("pointermove", { pointerId: 2, clientX: 1, clientY: 1 });
-  element.emit("pointerup", { pointerId: 2 });
-  element.emit("pointercancel", { pointerId: 2 });
+  element.emit("pointerdown", { pointerId: 2, pointerType: "mouse", button: 0, clientX: 0, clientY: 0 });
+  element.emit("pointermove", { pointerId: 2, pointerType: "mouse", clientX: 1, clientY: 1 });
+  element.emit("pointerup", { pointerId: 2, pointerType: "mouse" });
+  element.emit("pointercancel", { pointerId: 2, pointerType: "mouse" });
   assert.deepEqual(runtime.calls, []);
 });

@@ -15,6 +15,7 @@ export function createFrameProbeBridge({ frameProbe, performanceReview, capacity
   }
 
   const morphFrames = [];
+  const morphGpuFrames = [];
   let frames = 0;
   let morphFrameCount = 0;
   let worstMorphMs = 0;
@@ -34,6 +35,10 @@ export function createFrameProbeBridge({ frameProbe, performanceReview, capacity
 
     if (morphActive) {
       morphFrameCount += 1;
+      if (gpuMs !== null) {
+        morphGpuFrames.push(gpuMs);
+        if (morphGpuFrames.length > capacity) morphGpuFrames.shift();
+      }
       if (cpuMs !== null) {
         morphFrames.push(cpuMs);
         if (morphFrames.length > capacity) morphFrames.shift();
@@ -46,8 +51,12 @@ export function createFrameProbeBridge({ frameProbe, performanceReview, capacity
 
   function snapshot() {
     const sorted = morphFrames.slice().sort((a, b) => a - b);
+    const sortedGpu = morphGpuFrames.slice().sort((a, b) => a - b);
     const percentile = p => sorted.length
       ? sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)]
+      : null;
+    const gpuPercentile = p => sortedGpu.length
+      ? sortedGpu[Math.min(sortedGpu.length - 1, Math.ceil(p * sortedGpu.length) - 1)]
       : null;
     return {
       frames,
@@ -56,6 +65,9 @@ export function createFrameProbeBridge({ frameProbe, performanceReview, capacity
       morphMedianMs: percentile(0.5),
       morphP95Ms: percentile(0.95),
       morphP99Ms: percentile(0.99),
+      morphGpuMedianMs: gpuPercentile(0.5),
+      morphGpuP95Ms: gpuPercentile(0.95),
+      morphGpuP99Ms: gpuPercentile(0.99),
       worstMorphMs: morphFrameCount ? worstMorphMs : null,
       lastSample: lastSample && { ...lastSample }
     };
@@ -63,6 +75,7 @@ export function createFrameProbeBridge({ frameProbe, performanceReview, capacity
 
   function reset() {
     morphFrames.length = 0;
+    morphGpuFrames.length = 0;
     frames = 0;
     morphFrameCount = 0;
     worstMorphMs = 0;

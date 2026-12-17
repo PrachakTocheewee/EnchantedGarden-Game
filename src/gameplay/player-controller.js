@@ -103,27 +103,7 @@ export function createPlayerController({
     state.grounded = grounded;
 
     if (magnitude > 0.001) state.facingYaw = Math.atan2(dx, -dz);
-    const cameraTarget = {
-      x: state.position.x,
-      y: state.position.y + settings.height * 0.82,
-      z: state.position.z
-    };
-    // Renderer adapter may raycast/spherecast against scene geometry to prevent
-    // the camera clipping through trunks, cliffs, gates or pond banks.
-    const safeDistance = cameraRig?.resolveDistance?.({
-      target: cameraTarget,
-      yaw: state.yaw,
-      pitch: state.pitch,
-      desiredDistance: state.distance,
-      minDistance: settings.cameraMinDistance,
-      maxDistance: settings.cameraMaxDistance
-    });
-    const resolvedDistance = Number.isFinite(safeDistance)
-      ? clamp(safeDistance, settings.cameraMinDistance, state.distance)
-      : state.distance;
-    cameraRig?.setOrbit?.({
-      yaw: state.yaw, pitch: state.pitch, distance: resolvedDistance, target: cameraTarget
-    });
+    syncCameraRig();
     return getState();
   }
 
@@ -154,7 +134,38 @@ export function createPlayerController({
     state.pitch = -0.12;
     state.distance = settings.cameraDistance;
     state.facingYaw = 0;
+    // Reset is an immediate user action: synchronize the renderer camera now,
+    // rather than waiting for the next animation-loop tick.
+    syncCameraRig();
     return getState();
+  }
+
+  function syncCameraRig() {
+    if (!cameraRig?.setOrbit) return;
+    const target = {
+      x: state.position.x,
+      y: state.position.y + settings.height * 0.82,
+      z: state.position.z
+    };
+    // Renderer adapter may raycast/spherecast against trunks, cliffs, gates
+    // and pond banks. Keep the desired zoom in controller state.
+    const safeDistance = cameraRig.resolveDistance?.({
+      target,
+      yaw: state.yaw,
+      pitch: state.pitch,
+      desiredDistance: state.distance,
+      minDistance: settings.cameraMinDistance,
+      maxDistance: settings.cameraMaxDistance
+    });
+    const distance = Number.isFinite(safeDistance)
+      ? clamp(safeDistance, settings.cameraMinDistance, state.distance)
+      : state.distance;
+    cameraRig.setOrbit({
+      yaw: state.yaw,
+      pitch: state.pitch,
+      distance,
+      target
+    });
   }
 
   function getState() {

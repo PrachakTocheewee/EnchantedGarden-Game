@@ -169,3 +169,25 @@ test("touch jump is edge-triggered across held frames and can be pressed again",
   input.setTouch({ jumpPressed: true });
   assert.equal(input.snapshot().jumpPressed, true);
 });
+
+
+test("reset immediately synchronizes the renderer camera without waiting for another tick", () => {
+  const calls = [];
+  const cameraRig = {
+    setOrbit: (pose) => calls.push(pose),
+    resolveDistance: ({ desiredDistance }) => desiredDistance - 1
+  };
+  const player = createPlayerController({
+    world: makeWorld(),
+    cameraRig,
+    initialPosition: { x: 1, y: 0, z: 2 }
+  });
+  player.orbit(250, 40);
+  player.reset({ x: 8, y: 0, z: 9 });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].target, { x: 8, y: 1.435, z: 9 });
+  assert.equal(calls[0].yaw, 0);
+  assert.equal(calls[0].pitch, -0.12);
+  assert.equal(calls[0].distance, 4.5);
+  assert.equal(player.getState().distance, 5.5);
+});

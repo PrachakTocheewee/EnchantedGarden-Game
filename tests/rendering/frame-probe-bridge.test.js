@@ -36,6 +36,9 @@ test('bridge delegates timing to existing probe and records morph-only frame sam
     morphMedianMs: 12,
     morphP95Ms: 30,
     morphP99Ms: 30,
+    morphGpuMedianMs: 5,
+    morphGpuP95Ms: 12,
+    morphGpuP99Ms: 12,
     worstMorphMs: 30,
     lastSample: { now: 30, cpuMs: 12, gpuMs: 5, morphActive: true }
   });
@@ -51,6 +54,7 @@ test('bounded morph history keeps the latest samples and reset clears the window
   bridge.reset();
   assert.equal(bridge.snapshot().frames, 0);
   assert.equal(bridge.snapshot().morphP95Ms, null);
+  assert.equal(bridge.snapshot().morphGpuP95Ms, null);
 });
 
 test('validates dependencies and frame input', () => {

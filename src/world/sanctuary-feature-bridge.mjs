@@ -70,7 +70,7 @@ export function createSanctuaryFeatureBuilders({
     cliffs(options,context){
       const mount=root(three),handle=cliffs.buildWaterfallCliffs(three,mount,rock,{layout:context.layout,quality:context.quality});
       mountHandle(mount,handle,'cliffs');
-      return {group:mount,dispose(){handle.dispose();}};
+      return {group:mount,sites:handle.sites??[],dispose(){handle.dispose();}};
     },
     bank(options,context){
       const mount=root(three),treeAnchors=(context.placements.sakura??[]).map(p=>({x:positionOf(p).x,z:positionOf(p).z,radius:p.rootRadius}));

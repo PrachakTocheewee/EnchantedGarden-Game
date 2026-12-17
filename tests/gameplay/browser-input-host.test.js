@@ -68,6 +68,10 @@ test("non-primary pointer and inactive key events are ignored", () => {
   const runtime = makeRuntime();
   bindGameplayBrowserInput({ runtime, element, windowRef: win, documentRef: doc, shouldHandle: () => false });
   win.emit("keydown", { code: "KeyW" });
-  element.emit("pointerdown", { pointerId: 2, button: 2, clientX: 0, clientY: 0 });
+  win.emit("keyup", { code: "KeyW" });
+  element.emit("pointerdown", { pointerId: 2, button: 0, clientX: 0, clientY: 0 });
+  element.emit("pointermove", { pointerId: 2, clientX: 1, clientY: 1 });
+  element.emit("pointerup", { pointerId: 2 });
+  element.emit("pointercancel", { pointerId: 2 });
   assert.deepEqual(runtime.calls, []);
 });

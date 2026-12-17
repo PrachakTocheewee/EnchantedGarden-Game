@@ -1,8 +1,10 @@
-/**
+/** 
  * Optional DOM event binding for the engine-neutral gameplay runtime.
  *
  * Bind to the renderer-owned canvas/surface. The host still owns focus,
  * touch-stick UI and rendering; this helper only forwards browser events.
+ * Touch Pointer Events are translated into the runtime's multi-touch camera
+ * API so one-finger orbit and two-finger pinch work on iOS/Android as well.
  * No global DOM access occurs at import time.
  */
 const MOVEMENT_CODES = new Set([
@@ -24,11 +26,13 @@ export function bindGameplayBrowserInput({
 
   let disposed = false;
   const removers = [];
+  const touchPointers = new Map();
   const listen = (target, type, handler, options) => {
     if (!target?.addEventListener) return;
     target.addEventListener(type, handler, options);
     removers.push(() => target.removeEventListener(type, handler, options));
   };
+  const touchSnapshot = () => [...touchPointers].map(([id, point]) => ({ id, ...point }));
 
   const onKeyDown = event => {
     if (!shouldHandle(event) || !MOVEMENT_CODES.has(event.code)) return;
@@ -38,28 +42,52 @@ export function bindGameplayBrowserInput({
   const onKeyUp = event => {
     if (shouldHandle(event) && MOVEMENT_CODES.has(event.code)) runtime.keyUp(event.code);
   };
-  const onBlur = () => runtime.cancelTransientInput();
+  const onBlur = () => {
+    touchPointers.clear();
+    runtime.cancelTransientInput();
+  };
   const onVisibility = () => {
     if (documentRef?.visibilityState === "hidden") onBlur();
   };
   const onPointerDown = event => {
-    if (!shouldHandle(event)) return;
-    if (event.button !== undefined && event.button !== 0) return;
-    element.setPointerCapture?.(event.pointerId);
-    runtime.pointerDown({ id: event.pointerId ?? 0, x: event.clientX, y: event.clientY, button: event.button ?? 0 });
+    if (!shouldHandle(event) || (event.button !== undefined && event.button !== 0)) return;
+    try { element.setPointerCapture?.(event.pointerId); } catch { /* capture can race browser cancellation */ }
+    const id = event.pointerId ?? 0;
+    if (event.pointerType === "touch") {
+      touchPointers.set(id, { x: event.clientX, y: event.clientY });
+      runtime.touchStart(touchSnapshot());
+      return;
+    }
+    runtime.pointerDown({ id, x: event.clientX, y: event.clientY, button: event.button ?? 0 });
   };
   const onPointerMove = event => {
     if (!shouldHandle(event)) return;
-    runtime.pointerMove({
-    id: event.pointerId ?? 0, x: event.clientX, y: event.clientY
-    });
+    const id = event.pointerId ?? 0;
+    if (event.pointerType === "touch" && touchPointers.has(id)) {
+      touchPointers.set(id, { x: event.clientX, y: event.clientY });
+      runtime.touchMove(touchSnapshot());
+      return;
+    }
+    runtime.pointerMove({ id, x: event.clientX, y: event.clientY });
   };
-  const onPointerUp = event => {
-    if (shouldHandle(event)) runtime.pointerUp(event.pointerId ?? 0);
+  const finishPointer = (event, canceled = false) => {
+    const id = event.pointerId ?? 0;
+    if (touchPointers.has(id)) {
+      touchPointers.delete(id);
+      if (canceled) {
+        touchPointers.clear();
+        runtime.touchCancel();
+      } else {
+        runtime.touchEnd(touchSnapshot());
+      }
+      return;
+    }
+    if (canceled) runtime.pointerCancel(id);
+    else runtime.pointerUp(id);
   };
-  const onPointerCancel = event => {
-    if (shouldHandle(event)) runtime.pointerCancel(event.pointerId ?? 0);
-  };
+  const onPointerUp = event => { if (shouldHandle(event)) finishPointer(event); };
+  const onPointerCancel = event => { if (shouldHandle(event)) finishPointer(event, true); };
+  const onLostPointerCapture = event => { if (shouldHandle(event)) finishPointer(event, true); };
   const onWheel = event => {
     if (!shouldHandle(event)) return;
     event.preventDefault?.();
@@ -74,12 +102,14 @@ export function bindGameplayBrowserInput({
   listen(element, "pointermove", onPointerMove);
   listen(element, "pointerup", onPointerUp);
   listen(element, "pointercancel", onPointerCancel);
+  listen(element, "lostpointercapture", onLostPointerCapture);
   listen(element, "wheel", onWheel, { passive: false });
 
   function dispose() {
     if (disposed) return;
     disposed = true;
     for (const remove of removers.splice(0).reverse()) remove();
+    touchPointers.clear();
     runtime.cancelTransientInput();
   }
 

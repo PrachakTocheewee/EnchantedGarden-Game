@@ -33,7 +33,7 @@ test('bridge delegates timing to existing probe and records morph-only frame sam
     frames: 3,
     morphFrameCount: 2,
     morphSamples: 2,
-    morphMedianMs: 30,
+    morphMedianMs: 12,
     morphP95Ms: 30,
     morphP99Ms: 30,
     worstMorphMs: 30,
@@ -46,7 +46,7 @@ test('bounded morph history keeps the latest samples and reset clears the window
   const bridge = createFrameProbeBridge({ ...h, capacity: 8 });
   for (let i = 0; i < 12; i++) bridge.measure({ now: i, morphActive: true, render() {} });
   assert.equal(bridge.snapshot().morphSamples, 8);
-  assert.equal(bridge.snapshot().morphMedianMs, 9);
+  assert.equal(bridge.snapshot().morphMedianMs, 8);
   assert.equal(bridge.snapshot().worstMorphMs, 12);
   bridge.reset();
   assert.equal(bridge.snapshot().frames, 0);

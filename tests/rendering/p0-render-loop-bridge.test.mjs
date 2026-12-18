@@ -154,3 +154,31 @@ test('prewarm budget uses the full RAF interval when host omits elapsed time', (
   assert.equal(bridge.report().frameIntervalMs, 18);
   bridge.dispose();
 });
+
+
+test('samples full frame elapsed after the draw callback completes', () => {
+  const renderer = makeRenderer();
+  let elapsed = 7;
+  let drawFinished = false;
+  const bridge = createRenderLoopBridge({ renderer, gl: null, now: () => 10 });
+  bridge.renderFrame({}, {}, {
+    timestamp: 0,
+    frameElapsedMs: 3,
+    readFrameElapsedMs() {
+      assert.equal(drawFinished, true);
+      return elapsed;
+    },
+    draw() {
+      drawFinished = true;
+      elapsed = 41;
+    }
+  });
+  assert.equal(bridge.report().frameTimes.normal.worstMs, 41);
+  bridge.dispose();
+});
+
+test('invalid post-draw elapsed reader is rejected before drawing', () => {
+  const bridge = createRenderLoopBridge({ renderer: makeRenderer(), gl: null });
+  assert.throws(() => bridge.renderFrame({}, {}, { readFrameElapsedMs: true }), /readFrameElapsedMs/);
+  bridge.dispose();
+});

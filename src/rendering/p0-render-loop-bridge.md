@@ -76,3 +76,47 @@ p0.renderFrame({
 ```
 
 This adapter delegates sampling and transient tags to the existing profiler. It pauses queued work during morph and only flushes it after a successful draw when measured frame headroom is at least the queue's configured slice. Supply a real RAF elapsed time; if omitted, queued work is skipped (fail-safe). It does not create RAF, modify choreography, or claim GPU timing unless the host supplies a measured value. Use this adapter OR the standalone `createRenderLoopBridge` path, not both, to avoid duplicate frame instrumentation.
+
+
+## Unified P0 composition (preferred when both existing systems are present)
+
+When the game already has both `FrameProfiler`/`FrameWorkQueue` and the WebGL/event probes, use `createUnifiedP0PerformanceBridge`. It composes the two layers around one host-owned draw and deliberately disables the inner probe's second prewarm queue; only the existing `FrameWorkQueue` is allowed to schedule background work.
+
+```js
+const p0 = createUnifiedP0PerformanceBridge({
+  renderer, profiler, workQueue,
+  targetFrameMs: 1000 / 30,
+  onReport: report => devHud?.show(report),
+  readSystemMetrics: () => ({
+    shadowUpdates: shadowSystem.updateCount,
+    reflectionUpdates: waterSystem.reflectionUpdateCount,
+    particleCount: particles.activeCount
+  })
+});
+
+function animate(timestamp) {
+  requestAnimationFrame(animate);
+  const frameStart = performance.now();
+  updateWorld();
+  const morphActive = dragonMorphController.isActive();
+  p0.renderFrame(scene, camera, {
+    timestamp,
+    morphActive,
+    frameElapsedMs: performance.now() - frameStart,
+    // For EffectComposer, pass draw: () => composer.render().
+    // The callback must perform the complete draw exactly once.
+    draw: () => composer ? composer.render() : renderer.render(scene, camera),
+    meta: { scene: 'sanctuary' },
+    hostMetrics: { gpuMs: lastCompletedGpuTimerQueryMs }
+  });
+}
+```
+
+For accurate queue admission after the draw, pass `readFrameElapsedMs: () => performance.now() - frameStart` in the options when the host can measure the completed RAF work at that point. If the reading is unavailable or throws, the adapter fails closed and does not flush background jobs. During morph, the existing work queue is paused; no texture decode/upload or other queued work should be enqueued by the morph path itself. Wrap an existing morph lifecycle with `beginTransient('dragon-morph')` / `endTransient(token)` if a named duration is needed; do not change the choreography.
+
+The report intentionally separates:
+- host `FrameProfiler` frame phases and transient tags;
+- WebGL renderer counters, CPU draw duration, optional asynchronous GPU timer-query samples and bounded event durations;
+- owner-supplied shadow/reflection/particle counters.
+
+This is an integration adapter, not a live-game integration. The actual game RAF must call it before its performance numbers can describe gameplay. GPU timer queries are not guaranteed on every device; renderer memory counters are object counts, not VRAM bytes. Do not interpret them as exact VRAM or GC telemetry.

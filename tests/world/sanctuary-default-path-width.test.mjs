@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSanctuaryGardenStaging} from '../../src/world/sanctuary-garden-staging.mjs';
 
-function builders(events){
+function builders(events,contexts=[]){
   const out={};
   for(const name of ['sakura','willow','petals','cliffs','bank'])
-    out[name]=(...args)=>({object:{name},context:args.at(-1),dispose(){events.push(['dispose',name]);}});
+    out[name]=(...args)=>{contexts.push(args.at(-1));return {object:{name},dispose(){events.push(['dispose',name]);}};};
   return out;
 }
 const layout={
@@ -24,13 +24,14 @@ test('omitted path width uses the documented 3m default in automatic root cleara
 });
 
 test('normalized default width is forwarded to every staging builder',()=>{
-  const events=[],scene={add:o=>events.push(['add',o]),remove:o=>events.push(['remove',o])};
+  const events=[],contexts=[],scene={add:o=>events.push(['add',o]),remove:o=>events.push(['remove',o])};
   const paths=[{id:'distant-walk',points:[{x:-20,y:0,z:0},{x:-20,y:0,z:10}]}];
   const stage=createSanctuaryGardenStaging({
-    scene,builders:builders(events),placements,materials:{},layout,paths
+    scene,builders:builders(events,contexts),placements,materials:{},layout,paths
   });
-  const first=stage;
-  assert.equal(first.diagnostics.automaticPlacementGuard,true);
+  assert.equal(stage.diagnostics.automaticPlacementGuard,true);
+  assert.equal(contexts.length,5);
+  assert.ok(contexts.every(context=>context.paths[0].width===3));
   stage.dispose();
   assert.equal(events.filter(e=>e[0]==='add').length,5);
 });

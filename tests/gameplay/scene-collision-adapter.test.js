@@ -42,7 +42,7 @@ test("camera rig shortens orbit before a tree or wall and preserves unobstructed
     camera: { raycast: ({ maxDistance }) => maxDistance > 3 ? { distance: 2.1 } : null },
     setOrbit: pose => { sent = pose; }
   });
-  assert.equal(rig.resolveDistance({ target: { x: 0, y: 1, z: 0 }, yaw: 0, pitch: 0, desiredDistance: 5 }), 1.92);
+  assert.ok(Math.abs(rig.resolveDistance({ target: { x: 0, y: 1, z: 0 }, yaw: 0, pitch: 0, desiredDistance: 5 }) - 1.92) < 1e-9);
   assert.equal(rig.resolveDistance({ target: {}, yaw: 0, pitch: 0, desiredDistance: 2 }), 2);
   rig.setOrbit({ yaw: 1 });
   assert.deepEqual(sent, { yaw: 1 });

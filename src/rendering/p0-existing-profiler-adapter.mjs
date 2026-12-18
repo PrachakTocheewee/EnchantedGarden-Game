@@ -6,11 +6,18 @@
  * Pass the elapsed RAF frame time measured by the host. Background work only
  * runs when the remaining budget can accommodate the queue's configured slice.
  */
+const percentile = (values, p) => {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
+};
+
 export function createExistingProfilerAdapter({
   profiler,
   workQueue,
   renderer,
-  targetFrameMs = 1000 / 30
+  targetFrameMs = 1000 / 30,
+  morphWindowSize = profiler?.windowSize ?? 240
 } = {}) {
   if (!profiler || typeof profiler.beginFrame !== 'function' ||
       typeof profiler.measure !== 'function' || typeof profiler.endFrame !== 'function') {
@@ -24,9 +31,20 @@ export function createExistingProfilerAdapter({
   if (!Number.isFinite(targetFrameMs) || targetFrameMs <= 0) {
     throw new RangeError('targetFrameMs must be positive');
   }
+  if (!Number.isInteger(morphWindowSize) || morphWindowSize < 8) {
+    throw new RangeError('morphWindowSize must be an integer >= 8');
+  }
 
   let disposed = false;
   let lastSample = null;
+  const morphFrames = [];
+  const morphDurations = [];
+
+  function pushBounded(list, value) {
+    if (!Number.isFinite(value) || value < 0) return;
+    list.push(value);
+    if (list.length > morphWindowSize) list.shift();
+  }
 
   function renderFrame({
     render,
@@ -56,10 +74,6 @@ export function createExistingProfilerAdapter({
       succeeded = true;
       return result;
     } finally {
-      // Do not inject background work during morph, after a failed draw, or
-      // when the measured frame has insufficient headroom for one queue slice.
-      // Prefer a fresh post-draw RAF elapsed reading. A value captured before
-      // render is stale and can overestimate headroom by the entire draw cost.
       let elapsedForBudget = frameElapsedMs;
       if (succeeded && readFrameElapsedMs) {
         try {
@@ -73,6 +87,7 @@ export function createExistingProfilerAdapter({
         if (!workQueue.paused) profiler.measure(frame, 'background', () => workQueue.flushFrame());
       }
       lastSample = profiler.endFrame(frame, renderer.info, hostMetrics);
+      if (morphActive) pushBounded(morphFrames, lastSample.durationMs);
     }
   }
 
@@ -84,10 +99,27 @@ export function createExistingProfilerAdapter({
     },
     endTransient(token) {
       if (disposed) throw new Error('adapter disposed');
-      return profiler.endTransient(token);
+      const duration = profiler.endTransient(token);
+      if (duration?.name === 'dragon-morph') pushBounded(morphDurations, duration.durationMs);
+      return duration;
     },
     snapshot() {
-      return profiler.snapshot();
+      return {
+        ...profiler.snapshot(),
+        morphFrameMs: {
+          sampleCount: morphFrames.length,
+          median: percentile(morphFrames, .5),
+          p95: percentile(morphFrames, .95),
+          p99: percentile(morphFrames, .99),
+          worst: morphFrames.length ? Math.max(...morphFrames) : null
+        },
+        morphDurationMs: {
+          sampleCount: morphDurations.length,
+          median: percentile(morphDurations, .5),
+          p95: percentile(morphDurations, .95),
+          worst: morphDurations.length ? Math.max(...morphDurations) : null
+        }
+      };
     },
     get lastSample() {
       return lastSample && { ...lastSample, phases: { ...lastSample.phases } };

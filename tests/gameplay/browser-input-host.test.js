@@ -132,3 +132,15 @@ test("keyup and pointer release are forwarded after game focus changes", () => {
     "down", "pointerDown", "up", "pointerUp"
   ]);
 });
+
+
+test("pagehide clears input before a page is suspended", () => {
+  const win = eventTarget(), doc = eventTarget({ visibilityState: "visible" });
+  const element = eventTarget({ ownerDocument: doc }), runtime = makeRuntime();
+  const binding = bindGameplayBrowserInput({ runtime, element, windowRef: win, documentRef: doc });
+  win.emit("keydown", { code: "KeyW" });
+  element.emit("pointerdown", { pointerId: 7, pointerType: "mouse", clientX: 2, clientY: 3, button: 0 });
+  win.emit("pagehide");
+  assert.deepEqual(runtime.calls.map(call => call[0]), ["down", "pointerDown", "cancel"]);
+  binding.dispose();
+});

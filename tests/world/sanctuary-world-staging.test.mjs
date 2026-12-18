@@ -22,7 +22,7 @@ function fixture(){
 test('composes the existing sakura/willow/petal/cliff/bank modules into one guarded live staging',()=>{
  const f=fixture(),diagnostics=[];
  const stage=createSanctuaryWorldStaging({
-  ...f,materials:{bark:{},leaf:{},blossom:{},rock:{}},layout:{routes:[],gate:{x:100,z:100,width:10},sakura:[]},
+  ...f,materials:{bark:{},leaf:{},blossom:{},rock:{}},layout:{routes:[],gate:{x:100,z:100,width:10},sakura:[{x:20,z:20},{x:30,z:20}]},
   placements:{sakura:[{position:{x:20,y:0,z:20},rootRadius:2},{position:{x:30,y:0,z:20},rootRadius:2}],willow:[{position:{x:40,y:0,z:20},rootRadius:3}]},
   paths:[],isPlacementClear:()=>true,wind:{x:1,z:0,strength:.7},onDiagnostic:e=>diagnostics.push(e)
  });

@@ -13,6 +13,14 @@ const MOVEMENT_CODES = new Set([
   "Space", "ShiftLeft", "ShiftRight"
 ]);
 
+function isTextEntryTarget(target) {
+  if (!target) return false;
+  const tagName = String(target.tagName ?? "").toUpperCase();
+  if (tagName === "INPUT" || tagName === "TEXTAREA" || tagName === "SELECT") return true;
+  if (target.isContentEditable === true) return true;
+  return Boolean(target.closest?.('input, textarea, select, [contenteditable="true"], [role="textbox"]'));
+}
+
 export function bindGameplayBrowserInput({
   runtime,
   element,
@@ -35,14 +43,13 @@ export function bindGameplayBrowserInput({
   const touchSnapshot = () => [...touchPointers].map(([id, point]) => ({ id, ...point }));
 
   const onKeyDown = event => {
-    if (!shouldHandle(event) || !MOVEMENT_CODES.has(event.code)) return;
+    // Do not steal WASD/Space from text fields or editable overlays. Keyup is
+    // still forwarded below so a key pressed before focus changed is released.
+    if (!shouldHandle(event) || isTextEntryTarget(event.target) || !MOVEMENT_CODES.has(event.code)) return;
     if (event.code === "Space" || event.code.startsWith("Arrow")) event.preventDefault?.();
     runtime.keyDown(event.code);
   };
   const onKeyUp = event => {
-    // Always release a key that may have been pressed while the game had focus.
-    // Focus can move to an overlay/control before keyup; gating this on
-    // shouldHandle would leave movement or sprint latched until blur.
     if (MOVEMENT_CODES.has(event.code)) runtime.keyUp(event.code);
   };
   const onBlur = () => {
@@ -88,8 +95,6 @@ export function bindGameplayBrowserInput({
     if (canceled) runtime.pointerCancel(id);
     else runtime.pointerUp(id);
   };
-  // End/cancel events must release an already captured gesture even if focus
-  // changed after pointerdown. finishPointer is idempotent for unknown IDs.
   const onPointerUp = event => finishPointer(event);
   const onPointerCancel = event => finishPointer(event, true);
   const onLostPointerCapture = event => finishPointer(event, true);
@@ -102,8 +107,6 @@ export function bindGameplayBrowserInput({
   listen(windowRef, "keydown", onKeyDown);
   listen(windowRef, "keyup", onKeyUp);
   listen(windowRef, "blur", onBlur);
-  // Page lifecycle suspension (including iOS Safari BFCache) must not retain
-  // movement keys or an active pointer gesture when the scene is restored.
   listen(windowRef, "pagehide", onBlur);
   listen(documentRef, "visibilitychange", onVisibility);
   listen(element, "pointerdown", onPointerDown);

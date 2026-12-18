@@ -191,3 +191,22 @@ test("reset immediately synchronizes the renderer camera without waiting for ano
   assert.equal(calls[0].distance, 4.5);
   assert.equal(player.getState().distance, 5.5);
 });
+
+
+test("orbit and zoom update the renderer camera immediately without a movement tick", () => {
+  const poses = [];
+  const world = makeWorld();
+  const cameraRig = {
+    setOrbit: pose => poses.push(pose),
+    resolveDistance: ({ desiredDistance, minDistance }) => Math.max(minDistance, desiredDistance - 1)
+  };
+  const player = createPlayerController({ world, cameraRig });
+  assert.equal(poses.length, 0);
+  player.orbit(100, 20);
+  assert.equal(poses.length, 1);
+  assert.ok(poses[0].yaw > 0);
+  player.zoom(-1.25);
+  assert.equal(poses.length, 2);
+  assert.equal(poses[1].distance, 3.25);
+  assert.equal(player.getState().distance, 4.25);
+});

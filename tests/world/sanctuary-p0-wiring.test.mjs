@@ -37,7 +37,7 @@ test('P0 feature adapter forwards shared PBR, licensed asset provenance, tree-ro
   const three={Group:class{constructor(){this.children=[];}add(o){this.children.push(o);}}};
   const make=(extra={})=>({group:{position:{set(){}}},updateWind(){},update(){},dispose(){},...extra});
   const features={
-    sakura:{buildSignatureSakura(T,mount){const h=make({pair:[{},{}]});mount.add(h.group);return h;}},
+    sakura:{buildSignatureSakura(T,mount){const h=make({pair:[{position:[1,0,2]},{position:[-1,0,2]}]});mount.add(h.group);return h;}},
     willow:{buildWillow(T,mount){const h=make();mount.add(h.group);return h;}},
     petals:{buildSakuraPetals(T,mount,pair){assert.equal(pair.length,2);const h={mesh:{},update(){},dispose(){}};mount.add(h.mesh);return h;}},
     cliffs:{buildWaterfallCliffs(T,mount){const h={mesh:{},sites:[{seed:314,x:12,z:-8,base:4,width:5,depth:3}],dispose(){}};mount.add(h.mesh);return h;}},

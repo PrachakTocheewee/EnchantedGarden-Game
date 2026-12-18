@@ -1,5 +1,16 @@
 // Adapts the existing sanctuary feature modules to the world-owned staging seam.
 function need(value,label){if(!value)throw new TypeError('missing '+label);return value;}
+const FEATURE_METHODS=Object.freeze({
+  sakura:'buildSignatureSakura',willow:'buildWillow',petals:'buildSakuraPetals',
+  cliffs:'buildWaterfallCliffs',bank:'buildBankInstances'
+});
+function validateFeatureContracts(features){
+  for(const [name,method] of Object.entries(FEATURE_METHODS)){
+    const module=need(features[name],name+' feature module');
+    if(typeof module[method]!=='function')
+      throw new TypeError(name+' feature module must expose '+method+'()');
+  }
+}
 function root(T){return new T.Group();}
 function mountHandle(mount,handle,label){
   const object=handle?.group??handle?.mesh??handle?.object;
@@ -49,7 +60,7 @@ export function createSanctuaryFeatureBuilders({
   three,parent,features,materials,layout,quality='High',paths=[],bankAssets={},bankAssetManifest={},shoreMaterials={}
 }={}){
   need(three,'Three.js namespace');need(parent,'scene parent');need(features,'feature module set');need(materials,'shared material set');need(layout,'approved valley layout');
-  for(const key of ['sakura','willow','petals','cliffs','bank'])need(features[key],key+' feature module');
+  validateFeatureContracts(features);
   const {sakura,willow,petals,cliffs,bank}=features;
   const bark=need(materials.bark,'shared bark material'),leaf=need(materials.leaf,'shared leaf material');
   const blossom=need(materials.blossom,'shared blossom material'),rock=need(materials.rock,'shared rock material');

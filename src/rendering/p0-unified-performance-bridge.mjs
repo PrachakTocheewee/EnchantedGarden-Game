@@ -51,7 +51,7 @@ export function createUnifiedP0PerformanceBridge({
       return frameAdapter.renderFrame({
         morphActive, frameElapsedMs, readFrameElapsedMs, meta, hostMetrics,
         render: () => renderLoop.renderFrame(scene, camera, {
-          timestamp, morphActive, frameElapsedMs, targetFrameMs: targetMs, draw
+          timestamp, morphActive, frameElapsedMs, readFrameElapsedMs, targetFrameMs: targetMs, draw
         })
       });
     },

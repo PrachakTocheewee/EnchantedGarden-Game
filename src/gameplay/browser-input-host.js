@@ -102,6 +102,9 @@ export function bindGameplayBrowserInput({
   listen(windowRef, "keydown", onKeyDown);
   listen(windowRef, "keyup", onKeyUp);
   listen(windowRef, "blur", onBlur);
+  // Page lifecycle suspension (including iOS Safari BFCache) must not retain
+  // movement keys or an active pointer gesture when the scene is restored.
+  listen(windowRef, "pagehide", onBlur);
   listen(documentRef, "visibilitychange", onVisibility);
   listen(element, "pointerdown", onPointerDown);
   listen(element, "pointermove", onPointerMove);

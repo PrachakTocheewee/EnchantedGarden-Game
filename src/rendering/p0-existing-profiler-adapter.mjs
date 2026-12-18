@@ -117,6 +117,7 @@ export function createExistingProfilerAdapter({
           sampleCount: morphDurations.length,
           median: percentile(morphDurations, .5),
           p95: percentile(morphDurations, .95),
+          p99: percentile(morphDurations, .99),
           worst: morphDurations.length ? Math.max(...morphDurations) : null
         }
       };

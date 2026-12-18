@@ -103,6 +103,6 @@ test('reports bounded dragon-morph frame and transient duration distributions', 
     sampleCount: 2, median: 80, p95: 80, p99: 80, worst: 80
   });
   assert.deepEqual(report.morphDurationMs, {
-    sampleCount: 1, median: 140, p95: 140, worst: 140
+    sampleCount: 1, median: 140, p95: 140, p99: 140, worst: 140
   });
 });

@@ -82,7 +82,8 @@ export function createPlayerController(options = {}) {
       result = collision.moveCapsule({ ...state.position }, displacement, config.radius, config.height);
     } else {
       const nextY = state.position.y + displacement.y;
-      const landed = nextY <= groundY;\n      result = { position: { x: state.position.x + dx, y: landed ? groundY : nextY, z: state.position.z + dz }, grounded: landed };
+      const landed = nextY <= groundY;
+      result = { position: { x: state.position.x + dx, y: landed ? groundY : nextY, z: state.position.z + dz }, grounded: landed };
     }
     state.position = vec(result?.position);
     state.grounded = Boolean(result?.grounded);

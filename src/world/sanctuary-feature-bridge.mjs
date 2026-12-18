@@ -11,6 +11,19 @@ function mountHandle(mount,handle,label){
   mount.add(object);
 }
 function positionOf(placement){return placement.position ?? placement;}
+function assertSakuraAnchors(layout,placements,pair){
+  const expected=layout?.sakura,actual=placements?.sakura;
+  if(!Array.isArray(expected)||expected.length!==2||!Array.isArray(actual)||actual.length!==2||!Array.isArray(pair)||pair.length!==2)
+    throw new Error('signature sakura requires exactly two layout, guarded placement and built-tree anchors');
+  for(let i=0;i<2;i++){
+    const p=positionOf(actual[i]),tree=pair[i]?.position;
+    if(!tree||![tree[0],tree[2],p.x,p.z,expected[i].x,expected[i].z].every(Number.isFinite))
+      throw new TypeError('signature sakura anchor '+i+' is missing finite world coordinates');
+    const tolerance=.05;
+    if(Math.hypot(p.x-expected[i].x,p.z-expected[i].z)>tolerance||Math.hypot(tree[0]-p.x,tree[2]-p.z)>tolerance)
+      throw new RangeError('signature sakura placement does not match guarded layout anchor '+i);
+  }
+}
 function validateBankAssets(assets,manifest){
   need(assets,'licensed bank asset set');need(manifest,'bank asset provenance manifest');
   const kinds=['rock','moss','fern','sedge','root','gravel'];
@@ -50,6 +63,7 @@ export function createSanctuaryFeatureBuilders({
       const mount=root(three),ownsPair=!sakuraHandle;
       if(ownsPair){
         sakuraHandle=sakura.buildSignatureSakura(three,mount,{layout:context.layout,quality:context.quality,barkMaterial:bark,blossomMaterial:blossom});
+        try{assertSakuraAnchors(context.layout,context.placements,sakuraHandle?.pair);}catch(error){sakuraHandle?.dispose?.();sakuraHandle=null;throw error;}
         sakuraMounted=true;
       }
       return {group:mount,update(dt,env,clock){if(ownsPair)sakuraHandle?.updateWind(clock.elapsed,env.wind.strength);},dispose(){if(ownsPair&&sakuraMounted){sakuraHandle.dispose();sakuraHandle=null;sakuraMounted=false;}}};

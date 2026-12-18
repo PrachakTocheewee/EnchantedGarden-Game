@@ -30,7 +30,8 @@ export function createPlayerController(options = {}) {
     moving: false, running: false, jumping: false
   };
   const input = { forward: 0, right: 0, run: false, jump: false, lookX: 0, lookY: 0 };
-  const collision = options.collision ?? null;\n  const groundY = Number.isFinite(options.groundY) ? options.groundY : state.position.y;
+  const collision = options.collision ?? null;
+  const groundY = Number.isFinite(options.groundY) ? options.groundY : state.position.y;
 
   function setInput(next = {}) {
     input.forward = clamp(Number(next.forward) || 0, -1, 1);
@@ -80,7 +81,8 @@ export function createPlayerController(options = {}) {
     if (collision && typeof collision.moveCapsule === "function") {
       result = collision.moveCapsule({ ...state.position }, displacement, config.radius, config.height);
     } else {
-      const nextY = state.position.y + displacement.y;\n      const landed = nextY <= groundY;\n      result = { position: { x: state.position.x + dx, y: landed ? groundY : nextY, z: state.position.z + dz }, grounded: landed };
+      const nextY = state.position.y + displacement.y;
+      const landed = nextY <= groundY;\n      result = { position: { x: state.position.x + dx, y: landed ? groundY : nextY, z: state.position.z + dz }, grounded: landed };
     }
     state.position = vec(result?.position);
     state.grounded = Boolean(result?.grounded);

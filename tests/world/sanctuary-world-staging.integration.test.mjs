@@ -9,8 +9,7 @@ function fixture(){
     constructor(){this.children=[];this.position={set:(...p)=>events.push(['position',...p])};}
     add(object){this.children.push(object);object.parent=this;}
   }
-  const three={Group};
-  const group=()=>new Group();
+  const three={Group},group=()=>new Group();
   const featureHandle=(name,extra={})=>({
     group:group(),
     updateWind(...args){events.push([name,'wind',...args]);},
@@ -24,7 +23,7 @@ function fixture(){
     willow:{buildWillow(T,mount){const h=featureHandle('willow');mount.add(h.group);return h;}},
     petals:{buildSakuraPetals(T,mount,pair){assert.equal(pair.length,2);const h=featureHandle('petals',{mesh:{}});mount.add(h.mesh);return h;}},
     cliffs:{buildWaterfallCliffs(T,mount){const h=featureHandle('cliffs',{mesh:{},sites:[]});mount.add(h.mesh);return h;}},
-    bank:{buildBankInstances(T,mount,options){events.push(['bank-options',options]);return {group:group(),missing:[],dispose(){events.push(['bank','dispose']);}};}
+    bank:{buildBankInstances(T,mount,options){events.push(['bank-options',options]);return {group:group(),missing:[],dispose(){events.push(['bank','dispose']);}};}}
   };
   const kinds=['rock','moss','fern','sedge','root','gravel'];
   const bankAssets={},bankAssetManifest={},shoreMaterials={};
@@ -39,15 +38,19 @@ function fixture(){
 
 test('world composition connects signature sakura, willow, petals, waterfall cliffs and bank dressing in one owned scene stage',()=>{
   const f=fixture();
+  const placements={
+    sakura:valley.sakura.map(p=>({position:{x:p.x,y:0,z:p.z},rootRadius:2,seed:p.seed})),
+    willow:[{position:{x:200,y:0,z:150},rootRadius:2,seed:9}]
+  };
   const stage=createSanctuaryWorldStaging({
     three:f.three,scene:f.scene,features:f.features,
     materials:{bark:{},leaf:{},blossom:{},rock:{}},layout:valley,
-    placements:{sakura:[],willow:[]},bankAssets:f.bankAssets,
+    placements,bankAssets:f.bankAssets,
     bankAssetManifest:f.bankAssetManifest,shoreMaterials:f.shoreMaterials,
     paths:[],quality:'High',wind:{x:1,z:0,strength:.6},dayPhase:.25
   });
   assert.deepEqual(stage.diagnostics,{
-    treeCount:0,petals:true,cliffs:true,bank:true,quality:'High',
+    treeCount:3,petals:true,cliffs:true,bank:true,quality:'High',
     sharedEnvironment:true,automaticPlacementGuard:true
   });
   assert.equal(f.scene.children.length,5);
@@ -56,6 +59,7 @@ test('world composition connects signature sakura, willow, petals, waterfall cli
   assert.equal(bank.assets.rock[0].material,f.shoreMaterials.rock);
   assert.equal(bank.assets.rock[0].geometry,f.bankAssets.rock[0].geometry);
   assert.equal(bank.assets.rock[0].provenance.license,'caller-verified');
+  assert.equal(bank.treeAnchors.length,3);
 
   stage.update(1/60,{wind:{x:.2,z:.8,strength:.9},dayPhase:.5});
   assert.ok(f.events.some(e=>e[0]==='sakura'&&e[1]==='wind'));

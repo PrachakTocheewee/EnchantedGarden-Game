@@ -9,7 +9,7 @@ function fixture(){
  const calls=[];
  const handle=(name,extra={})=>({group:{name,position:{set(){}}},update(){calls.push(['update',name]);},updateWind(){calls.push(['wind',name]);},dispose(){calls.push(['dispose',name]);},...extra});
  const features={
-  sakura:{buildSignatureSakura(T,mount){const h=handle('sakura',{pair:[{id:'a'},{id:'b'}]});mount.add(h.group);return h;}},
+  sakura:{buildSignatureSakura(T,mount){const h=handle('sakura',{pair:[{position:[20,0,20]},{position:[30,0,20]}]});mount.add(h.group);return h;}},
   willow:{buildWillow(T,mount){const h=handle('willow');mount.add(h.group);return h;}},
   petals:{buildSakuraPetals(T,mount,pair){assert.equal(pair.length,2);const h={mesh:{name:'petals'},update(){calls.push(['update','petals']);},dispose(){calls.push(['dispose','petals']);}};mount.add(h.mesh);return h;}},
   cliffs:{buildWaterfallCliffs(T,mount){const h={mesh:{name:'cliffs'},sites:[],dispose(){calls.push(['dispose','cliffs']);}};mount.add(h.mesh);return h;}},

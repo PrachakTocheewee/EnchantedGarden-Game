@@ -162,8 +162,15 @@ export function createPlayerController({
       minDistance: settings.cameraMinDistance,
       maxDistance: settings.cameraMaxDistance
     });
+    // Obstruction safety takes precedence over the user's preferred zoom
+    // minimum. A wall/tree closer than cameraMinDistance must still pull the
+    // camera forward rather than leave it embedded in geometry.
+    const collisionMinDistance = Math.min(
+      settings.cameraMinDistance,
+      Math.max(0.1, finite(settings.cameraCollisionMinDistance, 0.15))
+    );
     const distance = Number.isFinite(safeDistance)
-      ? clamp(safeDistance, settings.cameraMinDistance, state.distance)
+      ? clamp(safeDistance, collisionMinDistance, state.distance)
       : state.distance;
     cameraRig.setOrbit({
       yaw: state.yaw,

@@ -108,3 +108,27 @@ test("inactive keys and pointers are ignored", () => {
   element.emit("pointercancel", { pointerId: 2, pointerType: "mouse" });
   assert.deepEqual(runtime.calls, []);
 });
+
+
+test("keyup and pointer release are forwarded after game focus changes", () => {
+  const win = eventTarget(), doc = eventTarget();
+  const element = eventTarget({ ownerDocument: doc });
+  const runtime = makeRuntime();
+  let active = true;
+  bindGameplayBrowserInput({
+    runtime, element, windowRef: win, documentRef: doc,
+    shouldHandle: () => active
+  });
+
+  win.emit("keydown", { code: "KeyW" });
+  element.emit("pointerdown", {
+    pointerId: 12, pointerType: "mouse", clientX: 5, clientY: 6, button: 0
+  });
+  active = false; // e.g. focus moved to a settings overlay
+  win.emit("keyup", { code: "KeyW" });
+  element.emit("pointerup", { pointerId: 12, pointerType: "mouse" });
+
+  assert.deepEqual(runtime.calls.map(call => call[0]), [
+    "down", "pointerDown", "up", "pointerUp"
+  ]);
+});

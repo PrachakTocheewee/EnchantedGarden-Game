@@ -34,6 +34,24 @@ function world() {
   };
 }
 
+test("camera collision may override the preferred zoom minimum", () => {
+  const poses = [];
+  const runtime = createGameplayRuntime({
+    world: world(),
+    cameraRig: {
+      resolveDistance: () => 0.45,
+      setOrbit: pose => poses.push(pose)
+    }
+  });
+  runtime.controller.orbit(0, 0);
+  assert.equal(poses.at(-1).distance, 0.45,
+    "a nearby obstacle must win over the preferred 2.2m zoom minimum");
+  runtime.controller.zoom(1);
+  assert.equal(poses.at(-1).distance, 0.45,
+    "the obstruction resolver must remain authoritative after zoom input");
+  runtime.dispose();
+});
+
 test("browser events drive the real runtime and synchronize orbit/pinch camera immediately", () => {
   const poses = [];
   const cameraRig = { setOrbit: pose => poses.push(pose) };

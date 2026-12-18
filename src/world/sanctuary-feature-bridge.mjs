@@ -36,6 +36,12 @@ function validateBankAssets(assets,manifest){
       const record=records[i];
       if(!record?.source||!record?.license||!record?.version)
         throw new Error('bank asset source/license/version not recorded: '+kind+'['+i+']');
+      const license=String(record.license).trim();
+      const allowed=['CC0-1.0','CC-BY-4.0','CC-BY-3.0'];
+      if(!allowed.includes(license))
+        throw new Error('bank asset license is not approved for redistribution: '+kind+'['+i+'] ('+license+')');
+      if(license!=='CC0-1.0'&&!String(record.attribution??'').trim())
+        throw new Error('bank asset attribution is required: '+kind+'['+i+']');
     });
   }
 }

@@ -88,3 +88,21 @@ test('validates inputs and disables use after disposal', () => {
   assert.throws(() => f.adapter.renderFrame({ render() {} }), /disposed/);
   assert.equal(f.workQueue.paused, true);
 });
+
+
+test('reports bounded dragon-morph frame and transient duration distributions', () => {
+  const f = fixture();
+  const first = f.adapter.beginTransient('dragon-morph');
+  f.adapter.renderFrame({ render() { f.advance(40); }, morphActive: true, frameElapsedMs: 40 });
+  f.adapter.renderFrame({ render() { f.advance(80); }, morphActive: true, frameElapsedMs: 80 });
+  f.advance(20);
+  const duration = f.adapter.endTransient(first);
+  assert.equal(duration.durationMs, 140);
+  const report = f.adapter.snapshot();
+  assert.deepEqual(report.morphFrameMs, {
+    sampleCount: 2, median: 80, p95: 80, p99: 80, worst: 80
+  });
+  assert.deepEqual(report.morphDurationMs, {
+    sampleCount: 1, median: 140, p95: 140, worst: 140
+  });
+});

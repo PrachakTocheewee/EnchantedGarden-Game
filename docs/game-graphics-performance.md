@@ -1,51 +1,73 @@
 # Graphics P0 instrumentation adapter
 
-This branch-only utility is deliberately renderer-agnostic. It does not change scene
-appearance, dragon geometry, morph choreography, quality settings, or public builds.
+Branch-only integration helpers. They do not own RAF, change scene appearance,
+dragon geometry/choreography, or alter public builds.
 
-## Render-loop hook
+## Preferred: connect the existing FrameProfiler and FrameWorkQueue
 
-Create one profiler alongside the existing renderer and call `record` once per
-animation frame. Time the existing update/render block with the same monotonic clock:
+`src/rendering/p0-existing-profiler-adapter.mjs` wraps the already-existing
+`FrameProfiler` and `FrameWorkQueue`. It creates no second sampler or RAF loop.
 
 ```js
-const profiler = createFrameProfiler();
-let frameStart = performance.now();
-// existing scene update and renderer.render(...)
-profiler.record({
-  timestamp: performance.now(),
-  cpuFrameMs: performance.now() - frameStart,
+import { createExistingProfilerAdapter } from './rendering/p0-existing-profiler-adapter.mjs';
+
+const graphicsAdapter = createExistingProfilerAdapter({
+  profiler: existingFrameProfiler,
+  workQueue: existingFrameWorkQueue,
   renderer,
-  morph: dragonMorphIsActive
+  targetFrameMs: 1000 / 30
+});
+
+// In the existing RAF callback; include scene update + draw in render().
+graphicsAdapter.renderFrame({
+  render() {
+    updateExistingScene(delta);
+    composer ? composer.render() : renderer.render(scene, camera);
+  },
+  morphActive: existingDragonMorphIsActive,
+  // Capture this AFTER the render block from the host's RAF timestamp.
+  readFrameElapsedMs: () => performance.now() - rafFrameStart,
+  hostMetrics: readAvailableHostMetrics()
 });
 ```
 
-Wrap the existing morph trigger with `beginMorph()` / `endMorph()`. Do not move,
-replace, or schedule the morph itself. Mark shader compilation, texture upload,
-allocation and GC events at the code sites that actually perform them; the adapter
-does not infer those events. If a timer-query GPU measurement is available, pass
-its completed value as `gpuFrameMs`; never label CPU submission time as GPU time.
+Call `beginTransient('dragon-morph')` / `endTransient(token)` around the
+existing morph interval only; do not move or reschedule the animation. The adapter
+pauses queued background work during morph and only flushes a slice when the
+fresh post-draw RAF measurement leaves enough headroom. If no fresh elapsed-time
+reader is supplied, the caller-provided `frameElapsedMs` is used.
 
-## Expensive render maintenance
+## Optional render-loop diagnostics bridge
 
-Register optional shadow/reflection refresh callbacks with
-`createRenderMaintenance`, then call `tick()` from the existing loop. Choose
-intervals only after same-device visual comparison. This helper is opt-in and does
-not itself reduce quality or alter the refresh cadence.
+`src/rendering/p0-render-loop-bridge.mjs` is a separate opt-in bridge when the
+existing render call can be wrapped directly. It reports RAF intervals, CPU render
+time, Three.js draw calls/triangles, geometry/texture counts, shader-program
+count, morph event durations, queued prewarm work and optional asynchronous GPU
+timer-query results. Supply `draw` to wrap an existing composer/post-process pass
+without issuing a second renderer draw. Use `markEvent` / `beginEvent` /
+`endEvent` at real shader compile, texture upload, allocation, GC, shadow,
+reflection and particle update sites; these costs cannot be reliably inferred
+from generic browser APIs.
 
-## Metrics and limitations
+GPU time is only reported when a supported asynchronous timer query completes.
+CPU submission time is not GPU time. Browser heap data is optional and
+browser-specific. Shadow/reflection cadence and quality remain host decisions;
+these adapters do not silently reduce visual quality.
 
-The rolling report exposes frame-time median/P95/P99/worst, morph-only timings,
-Three.js `renderer.info.render.calls/triangles` and `renderer.info.memory`
-geometry/texture counts. Shader compile, texture upload, allocations and GC are
-explicit event counters because browser APIs do not provide reliable universal
-per-frame values for them. GPU timing requires a supported asynchronous timer query
-integration in the host renderer.
+## Acceptance and limitations
 
-No V36/V37 render loop or complete scene renderer is present on this task branch,
-so this commit is an integration-ready adapter, not a claim of integrated profiling,
-FPS improvement, morph freeze removal, or GTX 1650 validation. Real before/after
-measurements must use the same machine, 1080p viewport, camera path, quality preset,
-day/night state and morph sequence. Report device/driver, median/P95/P99/worst frame
-time and GPU time where available. The user's reported 14 FPS remains a report, not
-a benchmark captured by this module.
+Run the existing Node tests:
+- `node --test tests/rendering/p0-existing-profiler-adapter.test.mjs`
+- `node --test tests/rendering/p0-render-loop-bridge.test.mjs`
+
+No V36/V37 scene render loop is integrated on this task branch. Therefore these
+modules and their unit tests are integration scaffolding, not proof of integrated
+profiling, FPS improvement, morph freeze removal, or GTX 1650 validation.
+
+Capture before/after on the same device, driver, 1080p viewport, camera path,
+quality preset, day/night state and exact morph sequence. Report median/P95/P99
+and worst frame time, morph-only frame-time distribution, draw calls, triangles,
+GPU time where supported, texture/geometry counts, shader programs and explicit
+event durations. User-reported 14 FPS remains a report, not a benchmark measured
+by this code. Target 30 FPS minimum (33.3 ms), aim 45-60 FPS, and investigate
+morph frames above 100 ms; targets are not achieved until measured.

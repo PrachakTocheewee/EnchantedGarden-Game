@@ -68,6 +68,19 @@ test('post-render elapsed measurement prevents stale-headroom work', () => {
   assert.equal(f.profiler.active.size, 0);
 });
 
+test('post-render elapsed reader is sampled exactly once by the composed bridge', () => {
+  const f = fixture();
+  let reads = 0;
+  f.bridge.renderFrame({}, {}, {
+    timestamp: 0,
+    readFrameElapsedMs() { reads += 1; return 35; },
+    draw() { f.advance(8); }
+  });
+  assert.equal(reads, 1);
+  assert.equal(f.bridge.report().renderLoop.frameTimes.normal.worstMs, 35);
+  assert.equal(f.profiler.active.size, 0);
+});
+
 test('dispose is idempotent and closes both layers', () => {
   const f = fixture();
   f.bridge.dispose();

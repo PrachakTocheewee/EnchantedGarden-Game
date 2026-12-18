@@ -48,10 +48,22 @@ export function createUnifiedP0PerformanceBridge({
       targetMs = targetFrameMs
     } = {}) {
       if (disposed) throw new Error('unified P0 bridge disposed');
+      // Both layers need the same post-draw RAF measurement. Memoize it so a
+      // host reader with side effects or a moving clock is sampled exactly
+      // once, and the diagnostics and work-budget decisions cannot diverge.
+      let elapsedWasRead = false;
+      let elapsedValue = null;
+      const readElapsedOnce = readFrameElapsedMs === null ? null : () => {
+        if (!elapsedWasRead) {
+          elapsedWasRead = true;
+          elapsedValue = readFrameElapsedMs();
+        }
+        return elapsedValue;
+      };
       return frameAdapter.renderFrame({
-        morphActive, frameElapsedMs, readFrameElapsedMs, meta, hostMetrics,
+        morphActive, frameElapsedMs, readFrameElapsedMs: readElapsedOnce, meta, hostMetrics,
         render: () => renderLoop.renderFrame(scene, camera, {
-          timestamp, morphActive, frameElapsedMs, readFrameElapsedMs, targetFrameMs: targetMs, draw
+          timestamp, morphActive, frameElapsedMs, readFrameElapsedMs: readElapsedOnce, targetFrameMs: targetMs, draw
         })
       });
     },

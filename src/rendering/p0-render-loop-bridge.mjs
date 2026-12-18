@@ -49,6 +49,7 @@ export function createRenderLoopBridge({
     morphActive = false,
     targetFrameMs = 1000 / 45,
     frameElapsedMs = null,
+    readFrameElapsedMs = null,
     draw = null
   } = {}) {
     if (disposed) throw new Error('render loop bridge disposed');
@@ -58,6 +59,7 @@ export function createRenderLoopBridge({
       throw new RangeError('frameElapsedMs');
     }
     if (draw !== null && typeof draw !== 'function') throw new TypeError('draw');
+    if (readFrameElapsedMs !== null && typeof readFrameElapsedMs !== 'function') throw new TypeError('readFrameElapsedMs');
     if (morphActive && morphStartedAt === null) {
       morphStartedAt = timestamp;
       morphEventToken = events.begin('morph', null, timestamp);
@@ -68,7 +70,6 @@ export function createRenderLoopBridge({
       morphStartedAt = null;
       morphEventToken = null;
     }
-    lastFrameIntervalMs = frames.sample(timestamp, morphActive, frameElapsedMs);
     if (gpu) gpu.begin(morphActive ? 'morph' : 'normal');
     const cpuStart = now();
     let succeeded = false;
@@ -78,6 +79,18 @@ export function createRenderLoopBridge({
       return result;
     } finally {
       lastCpuMs = Math.max(0, now() - cpuStart);
+      let measuredFrameMs = frameElapsedMs;
+      if (readFrameElapsedMs) {
+        try {
+          const measured = readFrameElapsedMs();
+          measuredFrameMs = Number.isFinite(measured) && measured >= 0 ? measured : null;
+        } catch {
+          measuredFrameMs = null;
+        }
+      }
+      // Sample after the draw so a host-supplied elapsed measurement includes
+      // this frame's render submission, not just work completed before drawing.
+      lastFrameIntervalMs = frames.sample(timestamp, morphActive, measuredFrameMs);
       if (gpu) {
         gpu.end();
         gpu.poll((phase, gpuMs) => { latestGpu[phase] = gpuMs; });

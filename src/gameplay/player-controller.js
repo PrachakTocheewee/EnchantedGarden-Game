@@ -114,6 +114,9 @@ export function createPlayerController({
       settings.cameraPitchMin,
       settings.cameraPitchMax
     );
+    // Apply input immediately; do not wait for the next movement tick to
+    // update the renderer-owned camera after a mouse/touch gesture.
+    syncCameraRig();
     return getState();
   }
 
@@ -123,6 +126,8 @@ export function createPlayerController({
       settings.cameraMinDistance,
       settings.cameraMaxDistance
     );
+    // Keep zoom responsive even when the player is stationary.
+    syncCameraRig();
     return getState();
   }
 

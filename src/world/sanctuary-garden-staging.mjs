@@ -12,16 +12,23 @@ export function createSanctuaryGardenStaging({scene,builders,placements,material
  if(!scene||!builders||!placements||!materials||!layout)throw new TypeError('scene, builders, placements, materials and layout are required');
  for(const key of REQUIRED)if(typeof builders[key]!=='function')throw new TypeError('missing existing '+key+' builder');
  if(!Array.isArray(paths))throw new TypeError('paths must be an array of world-space path contracts');
- for(let i=0;i<paths.length;i++){const path=paths[i];if(!Array.isArray(path?.points)||path.points.length<2||!Number.isFinite(path.width??3)||(path.width??3)<=0)throw new TypeError('paths['+i+'] must provide at least two points and a positive width');for(const p of path.points)assertPoint(p,'paths['+i+'] point');}
+ // Normalize the documented default width before the automatic guard sees paths.
+ // Previously validation accepted an omitted width as 3m, but the guard later
+ // rejected that same path because it only accepts explicit finite widths.
+ const normalizedPaths=paths.map((path,i)=>{
+  if(!Array.isArray(path?.points)||path.points.length<2||!Number.isFinite(path.width??3)||(path.width??3)<=0)throw new TypeError('paths['+i+'] must provide at least two points and a positive width');
+  for(const p of path.points)assertPoint(p,'paths['+i+'] point');
+  return path.width===undefined?{...path,width:3}:path;
+ });
  if(!['Low','Medium','High'].includes(quality))throw new RangeError('unknown quality tier');
  if(!wind||![wind.x,wind.z,wind.strength].every(Number.isFinite)||!Number.isFinite(dayPhase))throw new TypeError('finite shared wind and dayPhase are required');
- const placementGuard=isPlacementClear??createSanctuaryPlacementGuard({layout,paths});
+ const placementGuard=isPlacementClear??createSanctuaryPlacementGuard({layout,paths:normalizedPaths});
  if(typeof placementGuard!=='function')throw new TypeError('isPlacementClear must be a function');
  const sakura=placements.sakura??[],willow=placements.willow??[],accepted=[];
  for(let i=0;i<sakura.length;i++){const p=sakura[i];assertClear(p.position,p.rootRadius,placementGuard,'sakura['+i+']');accepted.push({kind:'sakura',placement:p});}
  for(let i=0;i<willow.length;i++){const p=willow[i];assertClear(p.position,p.rootRadius,placementGuard,'willow['+i+']');accepted.push({kind:'willow',placement:p});}
  const mounted=[],clock={elapsed:0,frame:0};let disposed=false;
- const context={scene,layout,materials,quality,placements,paths,protectedPlacements:accepted,environment:{wind:{x:wind.x,z:wind.z,strength:wind.strength},dayPhase},clock};
+ const context={scene,layout,materials,quality,placements,paths:normalizedPaths,protectedPlacements:accepted,environment:{wind:{x:wind.x,z:wind.z,strength:wind.strength},dayPhase},clock};
  const invoke=(name,args)=>{const handle=builders[name](...args,context);attach(scene,handle,name,mounted);onDiagnostic({type:'mounted',module:name});return handle;};
  try{
   const trees=[];for(const item of accepted)trees.push(invoke(item.kind,[item.placement]));

@@ -55,6 +55,7 @@ test('P0 feature adapter forwards shared PBR, licensed asset provenance, tree-ro
       willow:[{position:{x:4,y:0,z:5},rootRadius:3}]
     },protectedPlacements:[]
   };
+  assert.throws(()=>bridge.sakura(context.placements.sakura[0],{...context,layout:{sakura:[{x:100,z:100},{x:120,z:100}]}}),/does not match guarded layout anchor/);
   const s1=bridge.sakura(context.placements.sakura[0],context);
   const s2=bridge.sakura(context.placements.sakura[1],context);
   const willow=bridge.willow(context.placements.willow[0],context);

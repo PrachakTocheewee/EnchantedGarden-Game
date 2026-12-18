@@ -40,7 +40,10 @@ export function bindGameplayBrowserInput({
     runtime.keyDown(event.code);
   };
   const onKeyUp = event => {
-    if (shouldHandle(event) && MOVEMENT_CODES.has(event.code)) runtime.keyUp(event.code);
+    // Always release a key that may have been pressed while the game had focus.
+    // Focus can move to an overlay/control before keyup; gating this on
+    // shouldHandle would leave movement or sprint latched until blur.
+    if (MOVEMENT_CODES.has(event.code)) runtime.keyUp(event.code);
   };
   const onBlur = () => {
     touchPointers.clear();
@@ -85,9 +88,11 @@ export function bindGameplayBrowserInput({
     if (canceled) runtime.pointerCancel(id);
     else runtime.pointerUp(id);
   };
-  const onPointerUp = event => { if (shouldHandle(event)) finishPointer(event); };
-  const onPointerCancel = event => { if (shouldHandle(event)) finishPointer(event, true); };
-  const onLostPointerCapture = event => { if (shouldHandle(event)) finishPointer(event, true); };
+  // End/cancel events must release an already captured gesture even if focus
+  // changed after pointerdown. finishPointer is idempotent for unknown IDs.
+  const onPointerUp = event => finishPointer(event);
+  const onPointerCancel = event => finishPointer(event, true);
+  const onLostPointerCapture = event => finishPointer(event, true);
   const onWheel = event => {
     if (!shouldHandle(event)) return;
     event.preventDefault?.();

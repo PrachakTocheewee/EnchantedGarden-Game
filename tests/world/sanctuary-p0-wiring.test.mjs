@@ -49,7 +49,7 @@ test('P0 feature adapter forwards shared PBR, licensed asset provenance, tree-ro
   });
   const paths=[{id:'bank-path',width:3,points:[{x:0,y:0,z:0},{x:0,y:0,z:12}]}];
   const context={
-    layout:{},quality:'High',paths,
+    layout:{sakura:[{x:1,z:2},{x:-1,z:2}]},quality:'High',paths,
     placements:{
       sakura:[{position:{x:1,y:0,z:2},rootRadius:2},{position:{x:-1,y:0,z:2},rootRadius:2}],
       willow:[{position:{x:4,y:0,z:5},rootRadius:3}]

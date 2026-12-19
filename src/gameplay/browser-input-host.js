@@ -35,6 +35,7 @@ export function bindGameplayBrowserInput({
 
   let disposed = false;
   const removers = [];
+  const capturedPointers = new Set();
   // Pointer gestures need the browser to leave touch panning to the game.
   // Preserve the inline policy and restore it when the binding is disposed.
   const previousTouchAction = element.style?.touchAction;
@@ -48,6 +49,17 @@ export function bindGameplayBrowserInput({
   };
   const touchSnapshot = () => [...touchPointers].map(([id, point]) => ({ id, ...point }));
 
+  function releaseCapture(id) {
+    if (!capturedPointers.delete(id)) return;
+    try {
+      if (element.hasPointerCapture?.(id) !== false) element.releasePointerCapture?.(id);
+    } catch { /* capture may already have been released by the browser */ }
+  }
+
+  function releaseAllCaptures() {
+    for (const id of [...capturedPointers]) releaseCapture(id);
+  }
+
   const onKeyDown = event => {
     // Do not steal WASD/Space from text fields or editable overlays. Keyup is
     // still forwarded below so a key pressed before focus changed is released.
@@ -60,6 +72,7 @@ export function bindGameplayBrowserInput({
   };
   const onBlur = () => {
     touchPointers.clear();
+    releaseAllCaptures();
     runtime.cancelTransientInput();
   };
   const onVisibility = () => {
@@ -67,8 +80,11 @@ export function bindGameplayBrowserInput({
   };
   const onPointerDown = event => {
     if (!shouldHandle(event) || (event.button !== undefined && event.button !== 0)) return;
-    try { element.setPointerCapture?.(event.pointerId); } catch { /* capture can race browser cancellation */ }
     const id = event.pointerId ?? 0;
+    try {
+      element.setPointerCapture?.(id);
+      if (typeof element.setPointerCapture === "function") capturedPointers.add(id);
+    } catch { /* capture can race browser cancellation */ }
     if (event.pointerType === "touch") {
       touchPointers.set(id, { x: event.clientX, y: event.clientY });
       runtime.touchStart(touchSnapshot());
@@ -88,6 +104,7 @@ export function bindGameplayBrowserInput({
   };
   const finishPointer = (event, canceled = false) => {
     const id = event.pointerId ?? 0;
+    releaseCapture(id);
     if (touchPointers.has(id)) {
       touchPointers.delete(id);
       if (canceled) {
@@ -126,6 +143,7 @@ export function bindGameplayBrowserInput({
     if (disposed) return;
     disposed = true;
     for (const remove of removers.splice(0).reverse()) remove();
+    releaseAllCaptures();
     if (ownsTouchAction) element.style.touchAction = previousTouchAction ?? "";
     touchPointers.clear();
     runtime.cancelTransientInput();

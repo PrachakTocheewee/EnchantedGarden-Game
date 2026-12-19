@@ -4,6 +4,7 @@ import { bindGameplayBrowserInput } from "../../src/gameplay/browser-input-host.
 
 function eventTarget(extra = {}) {
   const listeners = new Map();
+  const captures = new Set();
   return {
     ...extra,
     addEventListener(type, fn) {
@@ -12,7 +13,11 @@ function eventTarget(extra = {}) {
     },
     removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
     emit(type, event = {}) { for (const fn of listeners.get(type) ?? []) fn(event); },
-    count() { return [...listeners.values()].reduce((n, set) => n + set.size, 0); }
+    count() { return [...listeners.values()].reduce((n, set) => n + set.size, 0); },
+    setPointerCapture(id) { captures.add(id); },
+    hasPointerCapture(id) { return captures.has(id); },
+    releasePointerCapture(id) { captures.delete(id); },
+    activeCaptures() { return [...captures]; }
   };
 }
 
@@ -37,8 +42,7 @@ function makeRuntime() {
 
 test("browser host forwards keyboard and mouse pointer input and prevents game scroll", () => {
   const win = eventTarget(), doc = eventTarget({ visibilityState: "visible" });
-  const captures = [];
-  const element = eventTarget({ ownerDocument: doc, setPointerCapture: id => captures.push(id) });
+  const element = eventTarget({ ownerDocument: doc });
   const runtime = makeRuntime();
   bindGameplayBrowserInput({ runtime, element, windowRef: win, documentRef: doc });
   let prevented = 0;
@@ -49,12 +53,11 @@ test("browser host forwards keyboard and mouse pointer input and prevents game s
   element.emit("pointerup", { pointerId: 4, pointerType: "mouse" });
   element.emit("wheel", { deltaY: 80, preventDefault: () => prevented++ });
   assert.equal(prevented, 2);
-  assert.deepEqual(captures, [4]);
   assert.deepEqual(runtime.calls.map(call => call[0]), ["down", "up", "pointerDown", "pointerMove", "pointerUp", "wheel"]);
 });
 
 test("touch Pointer Events route one-finger orbit and two-finger pinch snapshots", () => {
-  const element = eventTarget({ ownerDocument: eventTarget(), setPointerCapture() {} });
+  const element = eventTarget({ ownerDocument: eventTarget() });
   const runtime = makeRuntime();
   bindGameplayBrowserInput({ runtime, element, windowRef: eventTarget(), documentRef: element.ownerDocument });
   element.emit("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 10, clientY: 10, button: 0 });
@@ -167,4 +170,28 @@ test("touch-action management can be disabled by an embedding host", () => {
   assert.equal(element.style.touchAction, "manipulation");
   binding.dispose();
   assert.equal(element.style.touchAction, "manipulation");
+});
+
+test("disposing during an active pointer gesture releases pointer capture", () => {
+  const win = eventTarget(), doc = eventTarget({ visibilityState: "visible" });
+  const element = eventTarget({ ownerDocument: doc });
+  const runtime = makeRuntime();
+  const binding = bindGameplayBrowserInput({ runtime, element, windowRef: win, documentRef: doc });
+  element.emit("pointerdown", { pointerId: 42, pointerType: "touch", clientX: 4, clientY: 8, button: 0 });
+  assert.deepEqual(element.activeCaptures(), [42]);
+  binding.dispose();
+  assert.deepEqual(element.activeCaptures(), []);
+  assert.equal(runtime.calls.at(-1)[0], "cancel");
+});
+
+test("blur releases all captured pointers before clearing transient input", () => {
+  const win = eventTarget(), doc = eventTarget({ visibilityState: "visible" });
+  const element = eventTarget({ ownerDocument: doc });
+  const runtime = makeRuntime();
+  bindGameplayBrowserInput({ runtime, element, windowRef: win, documentRef: doc });
+  element.emit("pointerdown", { pointerId: 3, pointerType: "mouse", clientX: 1, clientY: 2, button: 0 });
+  element.emit("pointerdown", { pointerId: 4, pointerType: "touch", clientX: 3, clientY: 4, button: 0 });
+  win.emit("blur");
+  assert.deepEqual(element.activeCaptures(), []);
+  assert.equal(runtime.calls.at(-1)[0], "cancel");
 });

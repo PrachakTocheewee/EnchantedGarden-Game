@@ -144,3 +144,27 @@ test("pagehide clears input before a page is suspended", () => {
   assert.deepEqual(runtime.calls.map(call => call[0]), ["down", "pointerDown", "cancel"]);
   binding.dispose();
 });
+
+
+test("game surface disables native touch gestures while bound and restores its prior inline policy", () => {
+  const win = eventTarget(), doc = eventTarget({ visibilityState: "visible" });
+  const element = eventTarget({ ownerDocument: doc, style: { touchAction: "pan-y" } });
+  const runtime = makeRuntime();
+  const binding = bindGameplayBrowserInput({ runtime, element, windowRef: win, documentRef: doc });
+  assert.equal(element.style.touchAction, "none",
+    "one-finger orbit and two-finger pinch must not be intercepted by page panning");
+  binding.dispose();
+  assert.equal(element.style.touchAction, "pan-y",
+    "teardown must restore the renderer's previous touch policy");
+});
+
+test("touch-action management can be disabled by an embedding host", () => {
+  const element = eventTarget({ ownerDocument: eventTarget(), style: { touchAction: "manipulation" } });
+  const binding = bindGameplayBrowserInput({
+    runtime: makeRuntime(), element, windowRef: eventTarget(),
+    documentRef: element.ownerDocument, manageTouchAction: false
+  });
+  assert.equal(element.style.touchAction, "manipulation");
+  binding.dispose();
+  assert.equal(element.style.touchAction, "manipulation");
+});

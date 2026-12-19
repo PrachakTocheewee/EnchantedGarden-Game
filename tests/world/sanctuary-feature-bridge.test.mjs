@@ -48,7 +48,7 @@ test('fails closed when bank asset provenance, version or shared shore PBR is mi
  const f=fixture();delete f.manifest.fern;
  assert.throws(()=>createSanctuaryFeatureBuilders({three:f.three,parent:f.parent,features:f.features,materials:f.materials,layout:f.layout,bankAssets:f.assets,bankAssetManifest:f.manifest,shoreMaterials:f.shoreMaterials}),/provenance/);
  const g=fixture();delete g.manifest.moss[0].version;
- assert.throws(()=>createSanctuaryFeatureBuilders({three:g.three,parent:g.parent,features:g.features,materials:g.materials,layout:g.layout,bankAssets:g.assets,bankAssetManifest:g.manifest,shoreMaterials:g.shoreMaterials}),/source\\/license\\/version/);
+ assert.throws(()=>createSanctuaryFeatureBuilders({three:g.three,parent:g.parent,features:g.features,materials:g.materials,layout:g.layout,bankAssets:g.assets,bankAssetManifest:g.manifest,shoreMaterials:g.shoreMaterials}),/source\/license\/version/);
  const h=fixture();delete h.shoreMaterials.gravel;
  assert.throws(()=>createSanctuaryFeatureBuilders({three:h.three,parent:h.parent,features:h.features,materials:h.materials,layout:h.layout,bankAssets:h.assets,bankAssetManifest:h.manifest,shoreMaterials:h.shoreMaterials}),/shore PBR material/);
 });

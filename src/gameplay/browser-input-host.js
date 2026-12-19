@@ -125,7 +125,14 @@ export function bindGameplayBrowserInput({
   };
   const onPointerUp = event => finishPointer(event);
   const onPointerCancel = event => finishPointer(event, true);
-  const onLostPointerCapture = event => finishPointer(event, true);
+  const onLostPointerCapture = event => {
+    const id = event.pointerId ?? 0;
+    // A pointer id can be reused by a new gesture before a delayed capture-loss
+    // notification is delivered. If the element currently owns that id again,
+    // the notification belongs to the previous gesture and must be ignored.
+    if (element.hasPointerCapture?.(id) === true) return;
+    finishPointer(event, true);
+  };
   const onWheel = event => {
     if (!shouldHandle(event)) return;
     event.preventDefault?.();

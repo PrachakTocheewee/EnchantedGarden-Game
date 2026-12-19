@@ -14,11 +14,11 @@ test("camera sphere cast shortens distance before a nearby obstruction", () => {
     target: { x: 1, y: 2, z: 3 }, yaw: 0, pitch: 0,
     desiredDistance: 6, minDistance: 2.2, maxDistance: 9
   });
-  assert.equal(distance, 1.95);
+  assert.ok(Math.abs(distance - 1.95) < 1e-10);
   assert.deepEqual(query.origin, { x: 1, y: 2, z: 3 });
   assert.equal(query.radius, 0.3);
   rig.setOrbit({ yaw: 0.5, pitch: 0.1, distance, target: query.origin });
-  assert.equal(pose.distance, 1.95);
+  assert.ok(Math.abs(pose.distance - 1.95) < 1e-10);
   assert.notEqual(pose.target, query.origin);
 });
 

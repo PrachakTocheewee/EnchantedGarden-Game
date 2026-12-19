@@ -29,7 +29,8 @@ function fixture(){
   const bankAssets={},bankAssetManifest={},shoreMaterials={};
   for(const kind of kinds){
     bankAssets[kind]=[{geometry:{kind}}];
-    bankAssetManifest[kind]=[{source:'caller-supplied:'+kind,license:'caller-verified',version:'1'}];
+    // Synthetic fixture metadata; production assets must carry their own audited source record.
+    bankAssetManifest[kind]=[{source:'fixture:'+kind,license:'CC0-1.0',version:'test-fixture'}];
     shoreMaterials[kind]={kind};
   }
   const scene={children:[],add(o){this.children.push(o);events.push(['scene-add',o]);},remove(o){this.children=this.children.filter(x=>x!==o);events.push(['scene-remove',o]);}};
@@ -58,7 +59,7 @@ test('world composition connects signature sakura, willow, petals, waterfall cli
   assert.ok(bank.cliffHandle,'bank placement receives the exact cliff exclusion handle');
   assert.equal(bank.assets.rock[0].material,f.shoreMaterials.rock);
   assert.equal(bank.assets.rock[0].geometry,f.bankAssets.rock[0].geometry);
-  assert.equal(bank.assets.rock[0].provenance.license,'caller-verified');
+  assert.equal(bank.assets.rock[0].provenance.license,'CC0-1.0');
   assert.equal(bank.treeAnchors.length,3);
 
   stage.update(1/60,{wind:{x:.2,z:.8,strength:.9},dayPhase:.5});

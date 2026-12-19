@@ -26,7 +26,8 @@ export function bindGameplayBrowserInput({
   element,
   windowRef = element?.ownerDocument?.defaultView,
   documentRef = element?.ownerDocument,
-  shouldHandle = () => true
+  shouldHandle = () => true,
+  manageTouchAction = true
 } = {}) {
   if (!runtime || !element?.addEventListener || !element?.removeEventListener) {
     throw new TypeError("A gameplay runtime and event-capable renderer element are required");
@@ -34,6 +35,11 @@ export function bindGameplayBrowserInput({
 
   let disposed = false;
   const removers = [];
+  // Pointer gestures need the browser to leave touch panning to the game.
+  // Preserve the inline policy and restore it when the binding is disposed.
+  const previousTouchAction = element.style?.touchAction;
+  const ownsTouchAction = Boolean(manageTouchAction && element.style);
+  if (ownsTouchAction) element.style.touchAction = "none";
   const touchPointers = new Map();
   const listen = (target, type, handler, options) => {
     if (!target?.addEventListener) return;
@@ -120,6 +126,7 @@ export function bindGameplayBrowserInput({
     if (disposed) return;
     disposed = true;
     for (const remove of removers.splice(0).reverse()) remove();
+    if (ownsTouchAction) element.style.touchAction = previousTouchAction ?? "";
     touchPointers.clear();
     runtime.cancelTransientInput();
   }

@@ -36,8 +36,7 @@ export function bindGameplayBrowserInput({
   let disposed = false;
   const removers = [];
   const capturedPointers = new Set();
-  // Pointer gestures need the browser to leave touch panning to the game.
-  // Preserve the inline policy and restore it when the binding is disposed.
+  const activePointers = new Set();
   const previousTouchAction = element.style?.touchAction;
   const ownsTouchAction = Boolean(manageTouchAction && element.style);
   if (ownsTouchAction) element.style.touchAction = "none";
@@ -57,12 +56,14 @@ export function bindGameplayBrowserInput({
   }
 
   function releaseAllCaptures() {
+    // Clear active gesture ownership before releasePointerCapture can emit a
+    // synchronous lostpointercapture event.
+    activePointers.clear();
+    touchPointers.clear();
     for (const id of [...capturedPointers]) releaseCapture(id);
   }
 
   const onKeyDown = event => {
-    // Do not steal WASD/Space from text fields or editable overlays. Keyup is
-    // still forwarded below so a key pressed before focus changed is released.
     if (!shouldHandle(event) || isTextEntryTarget(event.target) || !MOVEMENT_CODES.has(event.code)) return;
     if (event.code === "Space" || event.code.startsWith("Arrow")) event.preventDefault?.();
     runtime.keyDown(event.code);
@@ -71,7 +72,6 @@ export function bindGameplayBrowserInput({
     if (MOVEMENT_CODES.has(event.code)) runtime.keyUp(event.code);
   };
   const onBlur = () => {
-    touchPointers.clear();
     releaseAllCaptures();
     runtime.cancelTransientInput();
   };
@@ -90,6 +90,7 @@ export function bindGameplayBrowserInput({
       runtime.touchStart(touchSnapshot());
       return;
     }
+    activePointers.add(id);
     runtime.pointerDown({ id, x: event.clientX, y: event.clientY, button: event.button ?? 0 });
   };
   const onPointerMove = event => {
@@ -100,13 +101,13 @@ export function bindGameplayBrowserInput({
       runtime.touchMove(touchSnapshot());
       return;
     }
-    runtime.pointerMove({ id, x: event.clientX, y: event.clientY });
+    if (activePointers.has(id)) runtime.pointerMove({ id, x: event.clientX, y: event.clientY });
   };
   const finishPointer = (event, canceled = false) => {
     const id = event.pointerId ?? 0;
-    releaseCapture(id);
     if (touchPointers.has(id)) {
       touchPointers.delete(id);
+      releaseCapture(id);
       if (canceled) {
         touchPointers.clear();
         runtime.touchCancel();
@@ -115,6 +116,10 @@ export function bindGameplayBrowserInput({
       }
       return;
     }
+    // Browsers may dispatch lostpointercapture after pointerup. Treat that
+    // late notification as a no-op rather than canceling a newer gesture.
+    if (!activePointers.delete(id)) return;
+    releaseCapture(id);
     if (canceled) runtime.pointerCancel(id);
     else runtime.pointerUp(id);
   };
@@ -145,7 +150,6 @@ export function bindGameplayBrowserInput({
     for (const remove of removers.splice(0).reverse()) remove();
     releaseAllCaptures();
     if (ownsTouchAction) element.style.touchAction = previousTouchAction ?? "";
-    touchPointers.clear();
     runtime.cancelTransientInput();
   }
 

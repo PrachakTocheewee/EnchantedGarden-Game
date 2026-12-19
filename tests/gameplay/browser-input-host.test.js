@@ -12,7 +12,7 @@ function eventTarget(extra = {}) {
       listeners.get(type).add(fn);
     },
     removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
-    emit(type, event = {}) { for (const fn of listeners.get(type) ?? []) fn(event); },
+    emit(type, event = {}) { for (const fn of [...(listeners.get(type) ?? [])]) fn(event); },
     count() { return [...listeners.values()].reduce((n, set) => n + set.size, 0); },
     setPointerCapture(id) { captures.add(id); },
     hasPointerCapture(id) { return captures.has(id); },
@@ -112,7 +112,6 @@ test("inactive keys and pointers are ignored", () => {
   assert.deepEqual(runtime.calls, []);
 });
 
-
 test("keyup and pointer release are forwarded after game focus changes", () => {
   const win = eventTarget(), doc = eventTarget();
   const element = eventTarget({ ownerDocument: doc });
@@ -122,20 +121,13 @@ test("keyup and pointer release are forwarded after game focus changes", () => {
     runtime, element, windowRef: win, documentRef: doc,
     shouldHandle: () => active
   });
-
   win.emit("keydown", { code: "KeyW" });
-  element.emit("pointerdown", {
-    pointerId: 12, pointerType: "mouse", clientX: 5, clientY: 6, button: 0
-  });
-  active = false; // e.g. focus moved to a settings overlay
+  element.emit("pointerdown", { pointerId: 12, pointerType: "mouse", clientX: 5, clientY: 6, button: 0 });
+  active = false;
   win.emit("keyup", { code: "KeyW" });
   element.emit("pointerup", { pointerId: 12, pointerType: "mouse" });
-
-  assert.deepEqual(runtime.calls.map(call => call[0]), [
-    "down", "pointerDown", "up", "pointerUp"
-  ]);
+  assert.deepEqual(runtime.calls.map(call => call[0]), ["down", "pointerDown", "up", "pointerUp"]);
 });
-
 
 test("pagehide clears input before a page is suspended", () => {
   const win = eventTarget(), doc = eventTarget({ visibilityState: "visible" });
@@ -148,17 +140,14 @@ test("pagehide clears input before a page is suspended", () => {
   binding.dispose();
 });
 
-
 test("game surface disables native touch gestures while bound and restores its prior inline policy", () => {
   const win = eventTarget(), doc = eventTarget({ visibilityState: "visible" });
   const element = eventTarget({ ownerDocument: doc, style: { touchAction: "pan-y" } });
   const runtime = makeRuntime();
   const binding = bindGameplayBrowserInput({ runtime, element, windowRef: win, documentRef: doc });
-  assert.equal(element.style.touchAction, "none",
-    "one-finger orbit and two-finger pinch must not be intercepted by page panning");
+  assert.equal(element.style.touchAction, "none");
   binding.dispose();
-  assert.equal(element.style.touchAction, "pan-y",
-    "teardown must restore the renderer's previous touch policy");
+  assert.equal(element.style.touchAction, "pan-y");
 });
 
 test("touch-action management can be disabled by an embedding host", () => {
@@ -194,4 +183,19 @@ test("blur releases all captured pointers before clearing transient input", () =
   win.emit("blur");
   assert.deepEqual(element.activeCaptures(), []);
   assert.equal(runtime.calls.at(-1)[0], "cancel");
+});
+
+test("late lostpointercapture after pointerup does not cancel a later pointer gesture", () => {
+  const win = eventTarget(), doc = eventTarget({ visibilityState: "visible" });
+  const element = eventTarget({ ownerDocument: doc });
+  const runtime = makeRuntime();
+  bindGameplayBrowserInput({ runtime, element, windowRef: win, documentRef: doc });
+  element.emit("pointerdown", { pointerId: 8, pointerType: "mouse", clientX: 0, clientY: 0, button: 0 });
+  element.emit("pointerup", { pointerId: 8, pointerType: "mouse" });
+  element.emit("pointerdown", { pointerId: 9, pointerType: "mouse", clientX: 10, clientY: 10, button: 0 });
+  element.emit("lostpointercapture", { pointerId: 8, pointerType: "mouse" });
+  assert.deepEqual(runtime.calls.map(call => call[0]), ["pointerDown", "pointerUp", "pointerDown"]);
+  element.emit("pointermove", { pointerId: 9, pointerType: "mouse", clientX: 15, clientY: 12 });
+  assert.equal(runtime.calls.at(-1)[0], "pointerMove");
+  assert.equal(runtime.calls.at(-1)[1].id, 9);
 });

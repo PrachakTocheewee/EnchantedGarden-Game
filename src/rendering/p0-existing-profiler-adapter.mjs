@@ -74,20 +74,26 @@ export function createExistingProfilerAdapter({
       succeeded = true;
       return result;
     } finally {
-      let elapsedForBudget = frameElapsedMs;
-      if (succeeded && readFrameElapsedMs) {
-        try {
-          const measured = readFrameElapsedMs();
-          elapsedForBudget = Number.isFinite(measured) && measured >= 0 ? measured : null;
-        } catch { elapsedForBudget = null; }
+      try {
+        let elapsedForBudget = frameElapsedMs;
+        if (succeeded && readFrameElapsedMs) {
+          try {
+            const measured = readFrameElapsedMs();
+            elapsedForBudget = Number.isFinite(measured) && measured >= 0 ? measured : null;
+          } catch { elapsedForBudget = null; }
+        }
+        if (succeeded && !morphActive && elapsedForBudget !== null) {
+          const headroom = targetFrameMs - elapsedForBudget;
+          workQueue.setPaused(headroom < workQueue.budgetMs);
+          if (!workQueue.paused) profiler.measure(frame, 'background', () => workQueue.flushFrame());
+        }
+      } finally {
+        // A queued decode/upload callback is external work and may throw. Close
+        // the profiler frame regardless, otherwise one bad job poisons every
+        // subsequent frame with a permanently active sample.
+        lastSample = profiler.endFrame(frame, renderer.info, hostMetrics);
+        if (morphActive) pushBounded(morphFrames, lastSample.durationMs);
       }
-      if (succeeded && !morphActive && elapsedForBudget !== null) {
-        const headroom = targetFrameMs - elapsedForBudget;
-        workQueue.setPaused(headroom < workQueue.budgetMs);
-        if (!workQueue.paused) profiler.measure(frame, 'background', () => workQueue.flushFrame());
-      }
-      lastSample = profiler.endFrame(frame, renderer.info, hostMetrics);
-      if (morphActive) pushBounded(morphFrames, lastSample.durationMs);
     }
   }
 
@@ -126,6 +132,7 @@ export function createExistingProfilerAdapter({
       return lastSample && { ...lastSample, phases: { ...lastSample.phases } };
     },
     dispose() {
+      if (disposed) return;
       disposed = true;
       workQueue.setPaused(true);
     }

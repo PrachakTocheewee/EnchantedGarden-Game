@@ -199,3 +199,22 @@ test("late lostpointercapture after pointerup does not cancel a later pointer ge
   assert.equal(runtime.calls.at(-1)[0], "pointerMove");
   assert.equal(runtime.calls.at(-1)[1].id, 9);
 });
+
+
+test("late capture loss for a reused pointer id does not cancel its new gesture", () => {
+  const win = eventTarget(), doc = eventTarget({ visibilityState: "visible" });
+  const element = eventTarget({ ownerDocument: doc });
+  const runtime = makeRuntime();
+  bindGameplayBrowserInput({ runtime, element, windowRef: win, documentRef: doc });
+
+  element.emit("pointerdown", { pointerId: 21, pointerType: "mouse", clientX: 0, clientY: 0, button: 0 });
+  element.emit("pointerup", { pointerId: 21, pointerType: "mouse" });
+  element.emit("pointerdown", { pointerId: 21, pointerType: "mouse", clientX: 10, clientY: 10, button: 0 });
+  // The old gesture's delayed notification arrives while the new capture is active.
+  element.emit("lostpointercapture", { pointerId: 21, pointerType: "mouse" });
+
+  assert.deepEqual(runtime.calls.map(call => call[0]), ["pointerDown", "pointerUp", "pointerDown"]);
+  element.emit("pointermove", { pointerId: 21, pointerType: "mouse", clientX: 15, clientY: 12 });
+  assert.equal(runtime.calls.at(-1)[0], "pointerMove");
+  assert.equal(runtime.calls.at(-1)[1].id, 21);
+});
